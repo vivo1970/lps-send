@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Read the photos of the camera app (DCIM/Camera): read-only access to the media library. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <!-- Android 14+: asked together with READ_MEDIA_IMAGES only to recognize "some photos only" and explain that
+         all photos are needed (new photos are not visible with a selection). -->
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <!-- The built-in scanner of the QR codes on the start screen of Live Photo Show Basic (Wi-Fi and LPS Send):
+         asked only when Scan is pressed. Nothing is recorded or kept. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <!-- Join the Wi-Fi of a scanned Wi-Fi QR code (Android asks the user to save the network). -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <!-- INTERNET: the upload to the FTP server on the local network. ACCESS_NETWORK_STATE: choose the Wi-Fi network
+         of the server (a Wi-Fi without Internet, such as the one of the Raspberry Pi). Nothing is sent to the internet. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Keep sending with the screen off: the notification "LPS Send is running" (foreground service), the CPU awake
+         during an upload, and the request to be left out of battery optimization (asked, the user decides). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:allowBackup="false"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".ConfigActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.Light"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ScanActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+        <!-- specialUse: not limited to 6 hours a day like dataSync (Android 15); a photo show lasts a whole event. -->
+        <service
+            android:name=".SendService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Sends each new photo of the camera to a photo display on the local network as soon as it is taken (live photo show)." />
+        </service>
+    </application>
+</manifest>

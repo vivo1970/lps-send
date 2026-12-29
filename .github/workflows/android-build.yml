@@ -1,0 +1,33 @@
+# Builds the test version of Live Photo Show Send ("LPS Send test", signed with the debug key) on every push, so that
+# it can be installed on a phone for tests: Actions > the run > Artifacts > lps-send-test-apk.
+# Releases (signed with the project key) come later; the key is never stored in the repository.
+
+name: Android build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build the test APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lps-send-test-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

@@ -1,0 +1,34 @@
+# Changelog
+
+All notable changes to Live Photo Show Send are listed here.
+
+## [Unreleased]
+
+### Added
+
+- First prototype (0.1.0): sends the newest photo of `DCIM/Camera` to an FTP server (Live Photo Show Basic) as soon
+  as it is taken; only the newest photo when several are waiting.
+- Foreground service with a notification (Stop button), woken by the media library and every 5 seconds as a
+  safety net; failed uploads tried again every 3 seconds while the photo is still the newest.
+- Upload over the Wi-Fi network of the server even without Internet (Raspberry Pi access point); default route for
+  a computer on the phone's hotspot.
+- `lps-send.ini` settings with the editor of Live Photo Show Basic (errors with line numbers, Defaults).
+- Send newest photo now; request to be left out of battery optimization; "all photos" check on Android 14.
+- Host checks: settings, only-the-newest logic, subnets, FTP upload to a test server on 127.0.0.1.
+- Notice when the newest photo has a type that is not sent (for example HEIC from a Samsung camera), with how to
+  set the camera to JPEG (the Raspberry Pi edition of Live Photo Show Basic shows JPEG only).
+- Connection in two steps on the main screen (1 Wi-Fi, 2 FTP server) with **Scan QR codes**: a built-in scanner
+  (ZXing, camera asked only when scanning) reads the Wi-Fi and the LPS Send QR codes of the start screen of
+  Live Photo Show Basic, also both in one frame. The Wi-Fi is saved with the Android dialog (Android 11+; Android
+  10: password copied, Wi-Fi list); the server is written into `lps-send.ini` keeping its comments, choosing the
+  address on a network of the phone, and tested. **Test connection**: connect and log in as the sending does.
+
+- One-screen layout: the QR scan box (Wi-Fi, LPS Send), Test connection, Start/Stop sending, Send newest photo now
+  and Settings side by side, and Background sending, each with a coloured state dot; the buttons that need the
+  server stay grey until the test succeeds. The server's welcome text is shown as its name.
+
+### Tested
+
+- Samsung Galaxy A50 (Android 11): real camera photos sent to a test FTP server over USB and to the Raspberry Pi
+  over its Wi-Fi without Internet while mobile data was the default network; about 1 s from the saved photo to the
+  upload, about 2 s to the display of the Pi; server down and back: only the newest photo sent.

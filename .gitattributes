@@ -1,0 +1,19 @@
+# Default text-file policy
+* text=auto eol=lf
+
+# Windows command scripts
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary files
+*.jar binary
+*.apk binary
+*.aab binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.zip binary
+*.ico binary
+
+# Unix Gradle launcher
+gradlew text eol=lf
