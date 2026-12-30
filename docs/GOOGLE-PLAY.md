@@ -1,8 +1,9 @@
 # Live Photo Show Send - Google Play publishing notes
 
 Texts and answers for the Google Play Console, kept here so that they match the app. The app is built and signed by
-the Release workflow (`.github/workflows/release.yml`): the **AAB** for Google Play is in the workflow run, artifact
-`lps-send-play-bundle`; the APK on the GitHub Release is the same build for installing by hand.
+the Release workflow (`.github/workflows/release.yml`). The GitHub Release holds both files of the same build:
+`LPS-Send-X.Y.Z-google-play.aab` for the upload to Google Play and `LPS-Send-X.Y.Z-android.apk` for installing by
+hand. 0.3.3: <https://github.com/vivo1970/lps-send/releases/tag/v0.3.3>.
 
 ## App identity
 
@@ -85,9 +86,9 @@ First release of Live Photo Show Send.
 
 | Asset | Size | Source |
 |---|---|---|
-| App icon | 512 x 512 PNG, 32-bit | `assets/LPS Send logo quadro 800.png` scaled down |
-| Feature graphic | 1024 x 500 PNG or JPEG | to be made (logo and a display showing a photo) |
-| Phone screenshots | 2 to 8, 16:9 or 9:16, at least 1080 px | main screen connected, scanner, sending, settings |
+| App icon | 512 x 512 PNG, 32-bit | ready: `assets/google-play/icon-512.png` |
+| Feature graphic | 1024 x 500 PNG or JPEG | ready: `assets/google-play/feature-graphic-1024x500.png` |
+| Phone screenshots | 2 to 8; the long side at most twice the short side (a 1080 x 2340 phone screenshot must be cropped, for example to 1080 x 2160 without the status and navigation bars) | to be taken: main screen connected, scanner, sending, settings |
 
 ## App content (Policy > App content)
 
@@ -140,9 +141,12 @@ Stop in the notification.
 
 ## Signing and upload
 
-1. The Release workflow signs the APK and the AAB with the project key (repository secrets). In the Play Console,
-   choose **Play App Signing** (Google keeps the app signing key) and upload the AAB signed with the project key, which
-   becomes the **upload key**.
+1. The Release workflow signs the APK and the AAB with the project key (repository secrets). Google Play always uses
+   **Play App Signing**: Google signs the copies it delivers. When the app is created, choose the app signing key:
+   - **Use the project key** ("Export and upload a key from Java keystore", with Google's PEPK tool): the Play version
+     and the APK on GitHub have the same signature, and a phone can update from one to the other.
+   - **Let Google create the key** (simpler): the AAB signed with the project key is the **upload key**; the Play
+     version and the GitHub APK then differ, and switching from one to the other needs an uninstall first.
 2. Each new upload needs a higher `versionCode` (`app/build.gradle.kts`).
 3. Personal developer accounts created after November 2023: before the first production release, a **closed test**
    with at least 12 testers for at least 14 days is required.

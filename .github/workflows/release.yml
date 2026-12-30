@@ -1,5 +1,5 @@
-# Builds Live Photo Show Send signed with the project key and attaches the APK to a DRAFT GitHub Release; the AAB for
-# Google Play is kept as the artifact "lps-send-play-bundle" of the run. The draft is visible only to the repository
+# Builds Live Photo Show Send signed with the project key and attaches the APK and the AAB for Google Play to a DRAFT
+# GitHub Release (the AAB is also kept as the artifact "lps-send-play-bundle" of the run). The draft is visible only to the repository
 # owner; publishing it is a manual step (Releases page > Edit > Publish release, or: gh release edit vX.Y.Z --draft=false).
 #
 # Start it by pushing a tag (git tag v0.3.3 && git push origin v0.3.3)
@@ -81,7 +81,7 @@ jobs:
           path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
 
-      - name: Create the draft release and upload the APK
+      - name: Create the draft release and upload the APK and the AAB
         env:
           V: ${{ steps.v.outputs.version }}
           TAG: ${{ steps.v.outputs.tag }}
@@ -89,6 +89,9 @@ jobs:
           f="LPS-Send-$V-android.apk"
           cp app/build/outputs/apk/release/app-release.apk "$f"
           sha256sum "$f" > "$f.sha256"
+          b="LPS-Send-$V-google-play.aab"
+          cp app/build/outputs/bundle/release/app-release.aab "$b"
+          sha256sum "$b" > "$b.sha256"
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             # Release notes = the section of CHANGELOG.md for this version
             awk -v v="$V" '
@@ -101,11 +104,12 @@ jobs:
               echo "### Files"
               echo
               echo "- \`LPS-Send-$V-android.apk\`: Android 10 or later (install from the file; allow installing unknown apps). See docs/USER-GUIDE.md."
-              echo "- \`.sha256\`: checksum."
+              echo "- \`LPS-Send-$V-google-play.aab\`: the same build as an Android App Bundle, for the upload to Google Play (not installable by hand)."
+              echo "- \`.sha256\`: checksums."
             } >> notes.md
             prerelease=""
             case "$V" in 0.*) prerelease="--prerelease";; esac
             gh release create "$TAG" --draft $prerelease --target "$GITHUB_SHA" \
               --title "Live Photo Show Send $V" --notes-file notes.md
           fi
-          gh release upload "$TAG" "$f" "$f.sha256" --clobber
+          gh release upload "$TAG" "$f" "$f.sha256" "$b" "$b.sha256" --clobber
