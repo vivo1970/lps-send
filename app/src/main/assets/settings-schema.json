@@ -1,0 +1,89 @@
+{
+  "product": "lps-send",
+  "schema_version": 1,
+  "file": "lps-send.ini",
+  "sections": [
+    {
+      "name": "Server",
+      "label": "FTP server",
+      "help": "The FTP server that receives the photos, usually the built-in FTP server of Live Photo Show Basic. Scanning the green LPS Send QR code fills these settings.",
+      "settings": [
+        {
+          "key": "address", "type": "host", "default": "192.168.50.1", "level": "basic",
+          "label": "Server address",
+          "help": "Raspberry Pi: this phone joins the Pi's Wi-Fi (LPS-Basic) and the address is 192.168.50.1. Windows: the computer joins this phone's hotspot, or both are on the same Wi-Fi: write the computer's address shown on the start screen of Live Photo Show Basic. A Wi-Fi without Internet is fine.",
+          "examples": ["192.168.50.1", "192.168.43.20"]
+        },
+        {
+          "key": "port", "type": "port", "default": "21", "level": "advanced",
+          "label": "Port",
+          "help": "As in [FTP server] port of Live Photo Show Basic (Raspberry Pi and Windows: 21).",
+          "examples": ["21", "2121"]
+        },
+        {
+          "key": "user", "type": "text", "default": "camera", "level": "basic", "pattern": "^\\S*$",
+          "pattern_help": "one word without spaces",
+          "label": "User",
+          "help": "As in [FTP server] user of Live Photo Show Basic (default: camera).",
+          "examples": ["camera"]
+        },
+        {
+          "key": "password", "type": "password", "default": "camera", "level": "basic", "allow_empty": true,
+          "label": "Password",
+          "help": "As in [FTP server] password of Live Photo Show Basic (default: camera). FTP sends it without encryption: use a password you use nowhere else."
+        },
+        {
+          "key": "folder", "type": "path", "kind": "relative", "default": "", "level": "advanced", "allow_empty": true,
+          "empty_means": "the folder the server opens after the login (the photo folder of Live Photo Show Basic)",
+          "label": "Folder on the server",
+          "help": "A folder on the FTP server for the photos. Leave it empty for Live Photo Show Basic.",
+          "examples": ["", "photos/event"]
+        },
+        {
+          "key": "timeout_seconds", "type": "int", "min": 2, "max": 120, "unit": "seconds", "default": "10", "level": "advanced",
+          "label": "Wait for the server",
+          "help": "Seconds to wait for the server before trying again."
+        }
+      ]
+    },
+    {
+      "name": "Photos",
+      "label": "Photos",
+      "help": "Which photos of the phone are sent.",
+      "settings": [
+        {
+          "key": "location", "type": "path", "kind": "relative", "default": "DCIM/Camera", "level": "advanced", "allow_empty": true,
+          "empty_means": "DCIM/Camera",
+          "label": "Camera folder",
+          "help": "The phone folder where the camera app saves the photos (Samsung, Google and most phones: DCIM/Camera).",
+          "examples": ["DCIM/Camera"]
+        },
+        {
+          "key": "extensions", "type": "multichoice", "default": "jpg, jpeg", "level": "basic", "min_count": 1,
+          "options": [
+            { "value": "jpg", "label": "jpg", "help": "JPEG, the photos of most phones" },
+            { "value": "jpeg", "label": "jpeg", "help": "JPEG" },
+            { "value": "heic", "label": "heic", "help": "HEIC: only for Live Photo Show Basic on Windows or Android" },
+            { "value": "heif", "label": "heif", "help": "HEIF: only for Live Photo Show Basic on Windows or Android" },
+            { "value": "hif", "label": "hif", "help": "HEIF from some cameras: only for Live Photo Show Basic on Windows or Android" }
+          ],
+          "label": "File types sent",
+          "help": "jpg, jpeg: the photos of most phones. The Raspberry Pi shows JPEG only: set the camera to JPEG (on Samsung: Camera settings, Picture formats, HEIF pictures off)."
+        },
+        {
+          "key": "send_newest_at_start", "type": "bool", "default": "false", "level": "advanced",
+          "label": "Send the newest photo at Start",
+          "help": "Off: only photos taken after Start sending. On: at Start, the newest photo already in the folder is sent too."
+        }
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "heic-not-on-pi", "level": "warning",
+      "if": { "field": "Photos.extensions", "contains_any": ["heic", "heif", "hif"] },
+      "fields": ["Photos.extensions"],
+      "message": "HEIC/HEIF photos are shown only by Live Photo Show Basic on Windows or Android (add them there too, in [Source] extensions); the Raspberry Pi shows JPEG only."
+    }
+  ]
+}

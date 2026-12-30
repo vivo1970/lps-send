@@ -34,9 +34,9 @@ try {
     $main = "$root\app\src\main\kotlin\local\lpssend"
     $test = "$root\app\src\test\kotlin\local\lpssend\LogicChecks.kt"
     & $java -cp $compiler org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -jvm-target 17 `
-        -classpath $stdlib -d $out "$main\Ini.kt" "$main\Config.kt" "$main\SendLoop.kt" "$main\FtpClient.kt" "$main\Connect.kt" $test
+        -classpath $stdlib -d $out "$main\Ini.kt" "$main\Config.kt" "$main\Json.kt" "$main\Schema.kt" "$main\SendLoop.kt" "$main\FtpClient.kt" "$main\Connect.kt" $test
     if ($LASTEXITCODE -ne 0) { throw 'Host checks compilation failed' }
-    & $java -cp "$out;$stdlib" local.lpssend.LogicChecksKt
+    & $java -cp "$out;$stdlib" local.lpssend.LogicChecksKt $root
     if ($LASTEXITCODE -ne 0) { throw 'Host checks failed' }
 } finally {
     Remove-Item $out -Recurse -Force -ErrorAction SilentlyContinue

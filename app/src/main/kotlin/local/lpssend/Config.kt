@@ -3,8 +3,8 @@ package local.lpssend
 import java.util.Locale
 
 /**
- * All settings of Live Photo Show Send. Every problem found while parsing is a blocking error ("Line n: ...");
- * the app does not send until the file is corrected.
+ * All settings of Live Photo Show Send. Every error found while parsing is blocking ("Line n: ..."): the app does
+ * not send until the file is corrected. Warnings (Problem.WARNING) are shown but do not block.
  */
 class Config {
     // [Server]
@@ -32,34 +32,54 @@ class Config {
         const val FILE_NAME = "lps-send.ini"
         const val DEFAULT_LOCATION = "DCIM/Camera"
 
-        /** Parses the text; every entry added to [errors] is a blocking error, in file order. */
+        /** Parses the text; every entry added to [errors] is a blocking error, in file order (warnings are left out). */
         fun parse(text: String, errors: MutableList<String>): Config {
+            val (c, problems) = check(text)
+            for (p in problems) if (p.isError) errors.add(p.text)
+            return c
+        }
+
+        /** File types that Live Photo Show Basic can show (HEIC/HEIF only on Windows and Android). */
+        val KNOWN_EXTENSIONS = listOf("jpg", "jpeg", "heic", "heif", "hif")
+        val HEIC_EXTENSIONS = listOf("heic", "heif", "hif")
+
+        /**
+         * Parses the text: the settings and every problem, errors and warnings, in file order, each attached to its
+         * setting (docs/SETTINGS-DESIGN.md). The codes of the warnings are the ids of the rules of the schema.
+         */
+        fun check(text: String): Pair<Config, List<Problem>> {
             val ini = IniFile.parse(text)
             val c = Config()
-            val p = ArrayList<Pair<Int, String>>()
-            fun add(s: String, k: String, msg: String) { p.add(ini.line(s, k) to "[$s] $k $msg") }
+            val p = ArrayList<Problem>()
+            fun add(s: String, k: String, code: String, msg: String, level: String = Problem.ERROR) {
+                p.add(Problem(s, k, ini.line(s, k), level, code, msg))
+            }
 
             ini.get("Server", "address")?.trim()?.let { raw ->
                 val v = raw.removePrefix("ftp://").trimEnd('/')
                 when {
-                    v.isEmpty() -> add("Server", "address", "is empty: write the address of the FTP server (Raspberry Pi: 192.168.50.1).")
+                    v.isEmpty() -> add("Server", "address", "empty", "is empty: write the address of the FTP server (Raspberry Pi: 192.168.50.1).")
                     Regex("^[0-9.]+$").matches(v) -> {
                         val b = ipv4(v)
-                        if (b == null) add("Server", "address", "= '$raw' is not a valid IPv4 address.")
+                        if (b == null) add("Server", "address", "invalid", "= '$raw' is not a valid IPv4 address.")
                         else c.address = b.joinToString(".") { (it.toInt() and 0xFF).toString() }
                     }
                     Regex("^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$").matches(v) -> c.address = v
-                    else -> add("Server", "address", "= '$raw': write the address of the FTP server, for example 192.168.50.1.")
+                    else -> add("Server", "address", "invalid", "= '$raw': write the address of the FTP server, for example 192.168.50.1.")
                 }
             }
             c.port = int(ini, "Server", "port", c.port, 1, 65535, p)
             ini.get("Server", "user")?.let {
-                if (it.trim().contains(' ')) add("Server", "user", "must be one word without spaces.") else c.user = it.trim()
+                when {
+                    it.isBlank() -> add("Server", "user", "empty", "is empty: write the FTP user (Live Photo Show Basic: camera).")
+                    it.trim().contains(' ') -> add("Server", "user", "spaces", "must be one word without spaces.")
+                    else -> c.user = it.trim()
+                }
             }
             ini.get("Server", "password")?.let { c.password = it }
             ini.get("Server", "folder")?.let { raw ->
                 val f = raw.trim().replace('\\', '/')
-                if (f.split('/').any { it == ".." }) add("Server", "folder", "= '$raw' must not contain '..'.")
+                if (f.split('/').any { it == ".." }) add("Server", "folder", "invalid", "= '$raw' must not contain '..'.")
                 else c.folder = f
             }
             c.timeoutSeconds = int(ini, "Server", "timeout_seconds", c.timeoutSeconds, 2, 120, p)
@@ -68,21 +88,33 @@ class Config {
                 val f = raw.trim().replace('\\', '/').trim('/')
                 when {
                     f.isEmpty() -> c.location = DEFAULT_LOCATION
-                    f.split('/').any { it == ".." || it == "." } -> add("Photos", "location", "= '$raw' must be a folder of the phone such as DCIM/Camera.")
+                    f.split('/').any { it == ".." || it == "." } -> add("Photos", "location", "invalid", "= '$raw' must be a folder of the phone such as DCIM/Camera.")
                     Regex("^[a-z][a-z0-9+.-]*://", RegexOption.IGNORE_CASE).containsMatchIn(f) ->
-                        add("Photos", "location", "= '$raw' must be a folder of the phone such as DCIM/Camera.")
+                        add("Photos", "location", "invalid", "= '$raw' must be a folder of the phone such as DCIM/Camera.")
                     else -> c.location = f
                 }
             }
             ini.get("Photos", "extensions")?.let { raw ->
                 val list = raw.split(',', ';', ' ').map { it.trim().trimStart('.').lowercase(Locale.ROOT) }.filter { it.isNotEmpty() }.distinct()
-                if (list.isNotEmpty()) c.extensions = list else add("Photos", "extensions", "is empty (example: jpg, jpeg).")
+                val unknown = list.filter { it !in KNOWN_EXTENSIONS }
+                when {
+                    list.isEmpty() -> add("Photos", "extensions", "empty", "is empty (example: jpg, jpeg).")
+                    unknown.isNotEmpty() -> add("Photos", "extensions", "invalid",
+                        "contains '${unknown.first()}' (allowed: ${KNOWN_EXTENSIONS.joinToString(", ")}).")
+                    else -> {
+                        c.extensions = list
+                        if (list.any { it in HEIC_EXTENSIONS }) add("Photos", "extensions", "heic-not-on-pi",
+                            "HEIC/HEIF photos are shown only by Live Photo Show Basic on Windows or Android (add them there too, " +
+                                "in [Source] extensions); the Raspberry Pi shows JPEG only.", Problem.WARNING)
+                    }
+                }
             }
             c.sendNewestAtStart = bool(ini, "Photos", "send_newest_at_start", c.sendNewestAtStart, p)
 
-            p.addAll(ini.problems())
-            for ((line, msg) in p.sortedBy { it.first }) errors.add((if (line > 0) "Line $line: " else "") + msg)
-            return c
+            for ((line, msg) in ini.problems()) {
+                p.add(Problem(null, null, line, Problem.ERROR, if (msg.startsWith("unknown")) "unknown" else "syntax", msg))
+            }
+            return c to p.sortedBy { it.line }
         }
 
         /** "a.b.c.d" with numbers 0-255, else null. */
@@ -100,23 +132,23 @@ class Config {
             return b
         }
 
-        private fun err(ini: IniFile, p: MutableList<Pair<Int, String>>, s: String, k: String, msg: String) {
-            p.add(ini.line(s, k) to "[$s] $k $msg")
+        private fun err(ini: IniFile, p: MutableList<Problem>, s: String, k: String, code: String, msg: String) {
+            p.add(Problem(s, k, ini.line(s, k), Problem.ERROR, code, msg))
         }
 
-        private fun bool(ini: IniFile, s: String, k: String, def: Boolean, p: MutableList<Pair<Int, String>>): Boolean {
+        private fun bool(ini: IniFile, s: String, k: String, def: Boolean, p: MutableList<Problem>): Boolean {
             val v = ini.get(s, k) ?: return def
             return when (v.trim().lowercase(Locale.ROOT)) {
                 "true", "yes", "on", "1" -> true
                 "false", "no", "off", "0" -> false
-                else -> { err(ini, p, s, k, "= '$v' must be true or false."); def }
+                else -> { err(ini, p, s, k, "bool", "= '$v' must be true or false."); def }
             }
         }
 
-        private fun int(ini: IniFile, s: String, k: String, def: Int, min: Int, max: Int, p: MutableList<Pair<Int, String>>): Int {
+        private fun int(ini: IniFile, s: String, k: String, def: Int, min: Int, max: Int, p: MutableList<Problem>): Int {
             val v = ini.get(s, k) ?: return def
-            val n = v.trim().toIntOrNull() ?: run { err(ini, p, s, k, "= '$v' is not a whole number."); return def }
-            if (n < min || n > max) { err(ini, p, s, k, "= $n must be between $min and $max."); return n.coerceIn(min, max) }
+            val n = v.trim().toIntOrNull() ?: run { err(ini, p, s, k, "number", "= '$v' is not a whole number."); return def }
+            if (n < min || n > max) { err(ini, p, s, k, "range", "= $n must be between $min and $max."); return n.coerceIn(min, max) }
             return n
         }
     }

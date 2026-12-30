@@ -4,6 +4,17 @@ All notable changes to Live Photo Show Send are listed here.
 
 ## [Unreleased]
 
+### Added
+
+- Settings schema (`settings-schema.json`): every setting with its type, range, default, explanation and examples,
+  the first step towards settings through a web form (`docs/SETTINGS-DESIGN.md`). Problems are attached to their
+  setting, with errors (not saved) and warnings (shown).
+
+### Changed
+
+- `[Server] user` must not be empty; `[Photos] extensions` accepts only jpg, jpeg, heic, heif and hif. HEIC/HEIF
+  in `extensions` gives a warning: only Live Photo Show Basic on Windows or Android shows them.
+
 ## [0.3.3] - 2026-12-30
 
 First release. The version follows the numbering of Live Photo Show Basic (0.3.3 adds the QR code cards that this

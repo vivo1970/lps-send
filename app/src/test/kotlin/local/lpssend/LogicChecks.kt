@@ -274,8 +274,92 @@ private fun connectChecks() {
     check(Connect.setValue("[Server]\nfolder = x\n", "Server", "folder", "") == "[Server]\nfolder =\n", "empty value")
 }
 
-fun main() {
+/**
+ * The schema (assets/settings-schema.json) and the parser agree: the same settings and defaults, every range,
+ * option and rule of the schema gives the expected problem on its own setting, and every setting has a hint.
+ */
+fun schemaChecks(root: String) {
+    println("Settings schema")
+    val schema = Schema.load(java.io.File(root, "app/src/main/assets/settings-schema.json").readText())
+    check(schema.product == "lps-send" && schema.version == 1 && schema.file == Config.FILE_NAME, "schema identity")
+
+    // the same settings, in the same order, with the same defaults as the default file
+    val defaults = LinkedHashMap<String, String>()
+    var sec = ""
+    for (line in DEFAULT_INI.lines()) {
+        Regex("^\\[(.+)]$").find(line.trim())?.let { sec = it.groupValues[1] }
+        Regex("^([a-z_]+) =(.*)$").find(line)?.let { defaults["$sec.${it.groupValues[1]}"] = it.groupValues[2].trim() }
+    }
+    check(schema.settings.map { it.id } == defaults.keys.toList(), "schema settings = default file settings: ${schema.settings.map { it.id }} / ${defaults.keys}")
+    for (st in schema.settings) check(st.default == defaults[st.id], "default of ${st.id}: '${st.default}' / '${defaults[st.id]}'")
+    check(Config.check(DEFAULT_INI).second.isEmpty(), "default file: no problem")
+    check(schema.settings.all { it.label.isNotEmpty() && it.help.isNotEmpty() && it.hint.isNotEmpty() }, "every setting has label, help and hint")
+    check(schema.settings.all { it.level == "basic" || it.level == "advanced" }, "levels")
+
+    fun problems(id: String, value: String): List<Problem> {
+        val (s, k) = id.split('.', limit = 2)
+        return Config.check(Connect.setValue(DEFAULT_INI, s, k, value)).second
+    }
+    fun errorOn(id: String, value: String, code: String? = null): Boolean {
+        val all = problems(id, value)
+        return all.isNotEmpty() && all.all { "${it.section}.${it.key}" == id } &&
+            all.any { it.isError && (code == null || it.code == code) }
+    }
+    fun noErrorOn(id: String, value: String) = problems(id, value).none { it.isError }
+
+    for (st in schema.settings) {
+        val id = st.id
+        when (st.type) {
+            "int" -> {
+                check(errorOn(id, "${st.min!! - 1}", "range") && errorOn(id, "${st.max!! + 1}", "range"), "$id outside ${st.min} - ${st.max}: error")
+                check(noErrorOn(id, "${st.min}") && noErrorOn(id, "${st.max}"), "$id at ${st.min} and ${st.max}: no error")
+                check(errorOn(id, "abc", "number"), "$id not a number: error")
+            }
+            "port" -> {
+                check(errorOn(id, "0", "range") && errorOn(id, "65536", "range") && noErrorOn(id, "1") && noErrorOn(id, "65535"), "$id port range")
+                check(errorOn(id, "abc", "number"), "$id not a number: error")
+            }
+            "bool" -> check(errorOn(id, "maybe", "bool") && noErrorOn(id, "true") && noErrorOn(id, "false"), "$id true / false")
+            "multichoice" -> {
+                for (o in st.options) check(noErrorOn(id, o.value), "$id option ${o.value}: no error")
+                check(errorOn(id, "png", "invalid"), "$id unknown option: error")
+                if (st.minCount > 0) check(errorOn(id, "", "empty"), "$id empty: error")
+            }
+            "host" -> check(errorOn(id, "a b") && errorOn(id, "300.1.1.1") && noErrorOn(id, "192.168.1.20") && noErrorOn(id, "nas.local"), "$id host")
+            "text" -> if (st.patternHelp.isNotEmpty()) check(errorOn(id, "a b", "spaces"), "$id pattern: error")
+            "path" -> check(errorOn(id, "../x", "invalid") && noErrorOn(id, st.examples.lastOrNull() ?: "a/b"), "$id path")
+        }
+        if (!st.allowEmpty) check(errorOn(id, ""), "$id empty: error")
+        else check(noErrorOn(id, ""), "$id empty: allowed")
+    }
+
+    // rules: each id is the code of its problem, on its fields
+    for (r in schema.rules) check(r.message.isNotEmpty() && r.fields.all { f -> schema.settings.any { it.id == f } }, "rule ${r.id}: message and fields")
+    val heic = problems("Photos.extensions", "jpg, heic")
+    check(heic.size == 1 && heic[0].code == "heic-not-on-pi" && heic[0].level == Problem.WARNING &&
+        heic[0].message == schema.rules.first { it.id == "heic-not-on-pi" }.message, "HEIC: the warning of the rule, saving allowed")
+    check(problems("Photos.extensions", "jpg").isEmpty(), "JPEG only: no warning")
+
+    // problems of the file itself are attached to no setting; the old text form is unchanged
+    val bad = Config.check(DEFAULT_INI + "\n[Photos]\nsize = 3\n").second
+    check(bad.isNotEmpty() && bad.all { it.section == null && it.isError }, "file problems: no setting")
+    val errs = ArrayList<String>()
+    Config.parse(Connect.setValue(DEFAULT_INI, "Server", "port", "0"), errs)
+    check(errs.size == 1 && Regex("^Line \\d+: \\[Server] port = 0 must be between 1 and 65535\\.$").matches(errs[0]), "text form of an error: $errs")
+    check(schema.setting("Server", "port")!!.hint == "Write a port number from 1 to 65535. Examples: 21, 2121.", "port hint")
+    check(schema.setting("Server", "timeout_seconds")!!.hint == "Write a whole number from 2 to 120 seconds.", "range hint")
+
+    // JSON
+    val j = Json.parse("{\"a\":[1,2.5,\"x\\n\\u00e8\",true,null],\"b\":{}}") as Map<*, *>
+    check(j["a"] == listOf(1L, 2.5, "x\n\u00e8", true, null) && j["b"] == emptyMap<String, Any?>(), "JSON read")
+    check(Json.write(j) == "{\"a\":[1,2.5,\"x\\n\u00e8\",true,null],\"b\":{}}", "JSON write: ${Json.write(j)}")
+    check(Json.write("<script>") == "\"\\u003cscript\\u003e\"", "JSON write escapes < >")
+    check(runCatching { Json.parse("{\"a\":1,}") }.isFailure && runCatching { Json.parse("[1] 2") }.isFailure, "bad JSON refused")
+}
+
+fun main(args: Array<String>) {
     configChecks()
+    if (args.isNotEmpty()) schemaChecks(args[0]) else { failed++; println("FAILED: the repository folder is missing (scripts/run-host-checks.ps1 passes it)") }
     loopChecks()
     subnetChecks()
     ftpChecks()
