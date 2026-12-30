@@ -14,7 +14,8 @@
     <!-- Join the Wi-Fi of a scanned Wi-Fi QR code (Android asks the user to save the network). -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
-    <!-- INTERNET: the upload to the FTP server on the local network. ACCESS_NETWORK_STATE: choose the Wi-Fi network
+    <!-- INTERNET: the upload to the FTP server on the local network, and the settings page (inside the phone, and on the
+         local network when [Web] enabled = true). ACCESS_NETWORK_STATE: choose the Wi-Fi network
          of the server (a Wi-Fi without Internet, such as the one of the Raspberry Pi). Nothing is sent to the internet. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -31,6 +32,7 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="false"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity
             android:name=".MainActivity"
@@ -46,6 +48,13 @@
             android:exported="false"
             android:theme="@android:style/Theme.Material.Light"
             android:windowSoftInputMode="adjustResize" />
+        <!-- The settings form in a WebView, served inside the phone by SettingsServer (http://127.0.0.1). -->
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
         <activity
             android:name=".ScanActivity"
             android:exported="false"

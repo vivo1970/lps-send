@@ -111,42 +111,51 @@ stops with the screen off, add LPS Send to the apps that are never put to sleep.
 
 ## 7. Settings
 
-**Settings** opens `lps-send.ini`, the same style of file as Live Photo Show Basic. Each line starting with `;` explains
-the line below it. A file with errors is not saved: each error says the line and what to write. **Defaults** puts
-back the original file.
+**Settings** opens a form: each setting with an explanation, the right kind of field (switch, check boxes, number,
+password with "Show") and examples. The less common settings are under **More settings**.
 
-```ini
-[Server]
-address = 192.168.50.1
-port = 21
-user = camera
-password = camera
-folder =
-timeout_seconds = 10
+- Every change is checked at once. A wrong value or two settings that cannot go together are shown in red next to
+  the settings concerned, with what you can write, and listed at the top; **Save** stays off until they are
+  corrected. Notes in yellow (for example HEIC photos) do not stop saving.
+- **Undo** puts back the saved values, **Defaults** loads the original values (the phone name and the settings of
+  the page are kept); nothing is written until **Save**.
+- After **Save**, sending restarts with the new settings when it is on.
+- **Expert mode** shows the whole settings file `lps-send.ini`, with an explanation above each line. It is checked
+  with the same rules: a file with errors is not saved.
 
-[Photos]
-location = DCIM/Camera
-extensions = jpg, jpeg
-send_newest_at_start = false
-```
+| Section | Setting | Meaning |
+|---|---|---|
+| FTP server | Server address, Port | the FTP server (Raspberry Pi: `192.168.50.1`, port `21`) |
+| | User, Password | as in `[FTP server]` of Live Photo Show Basic (default `camera` / `camera`) |
+| | Folder on the server | empty = the folder the server opens after the login |
+| | Wait for the server | seconds before trying again (2 - 120) |
+| Photos | Camera folder | `DCIM/Camera` on most phones |
+| | File types sent | jpg, jpeg; heic, heif, hif only for Live Photo Show Basic on Windows or Android |
+| | Send the newest photo at Start | also send the newest photo already in the folder |
+| This phone | Phone name | shown in the title of the page (empty = the phone model) |
+| Settings from a computer | Allow from the network, Port, Password | see below |
 
-| Setting | Meaning |
-|---|---|
-| `address`, `port` | the FTP server (Raspberry Pi: `192.168.50.1`, port `21`) |
-| `user`, `password` | as in `[FTP server]` of Live Photo Show Basic (default `camera` / `camera`) |
-| `folder` | folder on the server; empty = the folder the server opens after the login |
-| `timeout_seconds` | seconds to wait for the server before trying again (2 - 120) |
-| `location` | the folder of the camera app (`DCIM/Camera` on most phones) |
-| `extensions` | file types sent; `heic, heif` only for Live Photo Show Basic on Windows or Android |
-| `send_newest_at_start` | `true` = at Start, also send the newest photo already in the folder |
+The scan of the green QR code fills the FTP server settings by itself.
 
-The scan of the green QR code writes `address`, `port`, `user` and `password` and keeps the comments.
+### Settings from a computer (many phones)
+
+To set up the phones from one computer on the same network (for example the Wi-Fi of the Raspberry Pi):
+
+1. On each phone: **Settings**, turn on **Allow from the network**, write a **Password of the page** (at least 4
+   characters), give a **Phone name**, **Save**.
+2. Hold **Settings** on the main screen: the address of the page (for example `http://192.168.50.23:8080/`) and a QR
+   code of it.
+3. Open the address in the browser of the computer; the browser asks for the password (any user name). The page is
+   the same form, with the phone name in the title.
+
+The page answers only while the app is open or sending, only to devices on the local network, and only with the
+password. **It uses plain HTTP, like FTP: use it on your own network.**
 
 The file can also be edited on a computer over USB:
 `Android/data/com.andreavivoda.lps.send/files/lps-send.ini`.
 
-**The FTP password is stored in plain text in this file, and FTP sends it without encryption.** Use the app on your own
-local network with a password used nowhere else.
+**The FTP password and the page password are stored in plain text in this file, and FTP sends its password without
+encryption.** Use the app on your own local network with passwords used nowhere else.
 
 ## 8. Photo formats (JPEG and HEIC)
 

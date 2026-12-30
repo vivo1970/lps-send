@@ -9,11 +9,27 @@ All notable changes to Live Photo Show Send are listed here.
 - Settings schema (`settings-schema.json`): every setting with its type, range, default, explanation and examples,
   the first step towards settings through a web form (`docs/SETTINGS-DESIGN.md`). Problems are attached to their
   setting, with errors (not saved) and warnings (shown).
+- **Settings form**: Settings opens a form built from the schema (explanations, examples, the right field for each
+  setting, less common settings folded), checked while typing; errors are shown on the settings concerned with what
+  can be written, and Save stays off until they are corrected. Expert mode: the whole file, checked the same way.
+- **Settings from a computer**: `[Web] enabled`, `port` (8080) and `password` open the same page from a browser on
+  the local network (password asked, private addresses only), to set up many phones from one PC; hold Settings for
+  the address and its QR code. `[Device] name` is shown in the title of the page.
+- Small HTTP server of the page (inside the phone on 127.0.0.1 with a token made at each start; on the network only
+  when allowed), with conflict detection when two people save at the same time.
 
 ### Changed
 
 - `[Server] user` must not be empty; `[Photos] extensions` accepts only jpg, jpeg, heic, heif and hif. HEIC/HEIF
   in `extensions` gives a warning: only Live Photo Show Basic on Windows or Android shows them.
+- Connection problems in plain words, the same at each try (for example "no answer in 10 s: is the server on, and
+  on a network of this phone?") instead of the system text with a port number that changed each time.
+
+### Fixed
+
+- The buttons of the main screen no longer move every 20 seconds: the automatic retest of the connection keeps the
+  last result on screen ("Testing..." only for a new server or the Test connection button).
+- The passwords of the settings form are no longer offered for saving in the phone's password manager.
 
 ## [0.3.3] - 2026-12-30
 

@@ -126,6 +126,7 @@ class SendService : Service() {
 
     private fun startAll() {
         goForeground()
+        SettingsServer.ensure(this)                    // the settings page from a computer also while sending in the background
         if (current != null) return
         val errors = ArrayList<String>()
         val cfg = try { Config.parse(configFile(this).readText(), errors) } catch (e: Exception) { Config() }
@@ -198,7 +199,7 @@ class SendService : Service() {
                 is StepResult.NotReady -> NOT_READY_MS
                 is StepResult.Failed -> {
                     val what = if (r.photo.name.isEmpty()) "Cannot read the photos" else "${r.photo.name} not sent"
-                    SendState.problem = "$what: ${(r.error.message ?: r.error.javaClass.simpleName).trimEnd('.', ' ')}. Trying again."
+                    SendState.problem = "$what: ${Connect.problemText(r.error, cfg.timeoutSeconds)}. Trying again."
                     Log.w(TAG, SendState.problem)
                     updateNotification()
                     RETRY_MS

@@ -54,26 +54,17 @@ Picture formats, HEIF pictures off). Live Photo Show Send says so when the newes
 
 ## Settings
 
-`lps-send.ini`, edited with the Settings button or on a computer over USB
-(`Android/data/com.andreavivoda.lps.send/files/lps-send.ini`). Same style as Live Photo Show Basic: a file with
-errors is not saved, and each error says the line and what to write.
+**Settings** opens a form built from the settings schema: an explanation and examples for each setting, checked
+while typing; a wrong value or two settings that cannot go together are shown next to the settings concerned and
+are never saved. **Expert mode** shows the file itself (`lps-send.ini`, also on a computer over USB:
+`Android/data/com.andreavivoda.lps.send/files/lps-send.ini`), checked the same way.
 
-```ini
-[Server]
-address = 192.168.50.1
-port = 21
-user = camera
-password = camera
-folder =
-timeout_seconds = 10
+**Many phones:** with `[Web] enabled = true` and a page password, the same form opens from a browser on the local
+network (hold Settings for the address and its QR code). See the [user guide](docs/USER-GUIDE.md#7-settings) and the
+[design](docs/SETTINGS-DESIGN.md).
 
-[Photos]
-location = DCIM/Camera
-extensions = jpg, jpeg
-send_newest_at_start = false
-```
-
-FTP is not encrypted: use the app on your own local network, with an FTP password used nowhere else.
+FTP and the settings page use no encryption: use the app on your own local network, with passwords used nowhere
+else.
 
 ## Build from source
 

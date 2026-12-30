@@ -104,6 +104,25 @@ sealed class QrInfo {
 
 object Connect {
     /**
+     * A short text for an FTP problem, the same at each try: the system texts carry the local port, which changes at
+     * each try ("failed to connect to /192.168.50.1 (port 21) from /192.168.1.230 (port 50454) after 10000ms").
+     */
+    fun problemText(e: Throwable, timeoutSeconds: Int): String {
+        val m = e.message ?: ""
+        return when {
+            e is FtpReplyException -> m.trimEnd('.', ' ')
+            e is java.net.UnknownHostException -> "the name is not known on the networks of this phone"
+            e is java.net.SocketTimeoutException -> "no answer in $timeoutSeconds s: is the server on, and on a network of this phone?"
+            m.contains("ECONNREFUSED") || m.contains("refused", ignoreCase = true) ->
+                "the computer answers but refuses the connection: is the FTP server on, at this port?"
+            m.contains("EHOSTUNREACH") || m.contains("ENETUNREACH") || e is java.net.NoRouteToHostException ->
+                "the server cannot be reached from the networks of this phone"
+            m.isNotEmpty() -> m.trimEnd('.', ' ')
+            else -> e.javaClass.simpleName
+        }
+    }
+
+    /**
      * Of the server addresses of one LPS Send QR code (Live Photo Show Basic shows up to two, one for each network),
      * the one on a network of this phone ([own]: address and prefix length of each own IPv4 address, Wi-Fi and
      * hotspot); the first one when none is. With a Wi-Fi QR code scanned too ([joiningWifi]) the first one: the

@@ -319,14 +319,25 @@ fun schemaChecks(root: String) {
                 check(errorOn(id, "0", "range") && errorOn(id, "65536", "range") && noErrorOn(id, "1") && noErrorOn(id, "65535"), "$id port range")
                 check(errorOn(id, "abc", "number"), "$id not a number: error")
             }
-            "bool" -> check(errorOn(id, "maybe", "bool") && noErrorOn(id, "true") && noErrorOn(id, "false"), "$id true / false")
+            "bool" -> {
+                // a rule may need another setting too (Web.enabled = true needs a password): only this setting's own errors
+                fun ownOk(v: String) = problems(id, v).none { it.isError && "${it.section}.${it.key}" == id }
+                check(errorOn(id, "maybe", "bool") && ownOk("true") && ownOk("false"), "$id true / false")
+            }
             "multichoice" -> {
                 for (o in st.options) check(noErrorOn(id, o.value), "$id option ${o.value}: no error")
                 check(errorOn(id, "png", "invalid"), "$id unknown option: error")
                 if (st.minCount > 0) check(errorOn(id, "", "empty"), "$id empty: error")
             }
             "host" -> check(errorOn(id, "a b") && errorOn(id, "300.1.1.1") && noErrorOn(id, "192.168.1.20") && noErrorOn(id, "nas.local"), "$id host")
-            "text" -> if (st.patternHelp.isNotEmpty()) check(errorOn(id, "a b", "spaces"), "$id pattern: error")
+            "text" -> {
+                if (st.patternHelp.isNotEmpty()) check(errorOn(id, "a b", "spaces"), "$id pattern: error")
+                if (st.maxLen > 0) check(errorOn(id, "x".repeat(st.maxLen + 1)) && noErrorOn(id, "x".repeat(st.maxLen)), "$id max length")
+            }
+            "password" -> {
+                if (st.minLen > 0) check(errorOn(id, "x".repeat(st.minLen - 1), "short") && noErrorOn(id, "x".repeat(st.minLen)), "$id min length")
+                if (st.maxLen > 0) check(errorOn(id, "x".repeat(st.maxLen + 1)), "$id max length")
+            }
             "path" -> check(errorOn(id, "../x", "invalid") && noErrorOn(id, st.examples.lastOrNull() ?: "a/b"), "$id path")
         }
         if (!st.allowEmpty) check(errorOn(id, ""), "$id empty: error")
@@ -339,6 +350,13 @@ fun schemaChecks(root: String) {
     check(heic.size == 1 && heic[0].code == "heic-not-on-pi" && heic[0].level == Problem.WARNING &&
         heic[0].message == schema.rules.first { it.id == "heic-not-on-pi" }.message, "HEIC: the warning of the rule, saving allowed")
     check(problems("Photos.extensions", "jpg").isEmpty(), "JPEG only: no warning")
+    val web = Config.check(Connect.setValue(DEFAULT_INI, "Web", "enabled", "true")).second
+    check(web.size == 1 && web[0].code == "web-needs-password" && web[0].isError && web[0].key == "password" &&
+        web[0].message == schema.rules.first { it.id == "web-needs-password" }.message, "page on the network without password: the error of the rule")
+    check(Config.check(Connect.setValue(Connect.setValue(DEFAULT_INI, "Web", "enabled", "true"), "Web", "password", "abcd")).second.isEmpty(),
+        "page on the network with a password: no problem")
+    check(Config.check(Connect.setValue(Connect.setValue(DEFAULT_INI, "Web", "enabled", "true"), "Web", "password", "abc")).second.map { it.code } == listOf("short"),
+        "short password: only that error")
 
     // problems of the file itself are attached to no setting; the old text form is unchanged
     val bad = Config.check(DEFAULT_INI + "\n[Photos]\nsize = 3\n").second
@@ -357,13 +375,144 @@ fun schemaChecks(root: String) {
     check(runCatching { Json.parse("{\"a\":1,}") }.isFailure && runCatching { Json.parse("[1] 2") }.isFailure, "bad JSON refused")
 }
 
+/** The settings API and its HTTP server: values, checks, saving, conflicts, expert mode, who may ask. */
+fun apiChecks(root: String) {
+    println("Settings API and page server")
+    val schemaJson = java.io.File(root, "app/src/main/assets/settings-schema.json").readText()
+    var file = DEFAULT_INI
+    var saved: Pair<Config, Config>? = null
+    val store = object : SettingsApi.Store {
+        override fun read() = file
+        override fun write(text: String) { file = text }
+    }
+    val api = SettingsApi(schemaJson, store, info = { mapOf("name" to "Live Photo Show Send", "device_name" to "Test") }, onSaved = { a, b -> saved = a to b })
+    fun call(m: String, path: String, body: Any? = null): Pair<Int, Map<*, *>> {
+        val r = api.handle(m, path, if (body == null) "" else Json.write(body))
+        return r.code to (Json.parse(r.body) as Map<*, *>)
+    }
+    fun errs(r: Map<*, *>) = (r["errors"] as List<*>).map { it as Map<*, *> }
+    fun warns(r: Map<*, *>) = (r["warnings"] as List<*>).map { it as Map<*, *> }
+
+    val (c0, v0) = call("GET", "/api/values")
+    val values = v0["values"] as Map<*, *>
+    val rev = v0["revision"] as String
+    check(c0 == 200 && values.size == 13 && values["Server.port"] == "21" && values["Web.enabled"] == "false" && rev.length == 24, "values: $values")
+    check(errs(v0).isEmpty() && warns(v0).isEmpty(), "values: no problem")
+    check(call("GET", "/api/schema").first == 200 && call("GET", "/api/info").second["device_name"] == "Test", "schema and info")
+
+    val (c1, r1) = call("POST", "/api/validate", mapOf("changes" to mapOf("Server.port" to "0")))
+    check(c1 == 200 && errs(r1).size == 1 && errs(r1)[0]["field"] == "Server.port" && errs(r1)[0]["code"] == "range" &&
+        (errs(r1)[0]["hint"] as String).contains("65535"), "validate: the error on its field with the hint: $r1")
+    val r2 = call("POST", "/api/validate", mapOf("changes" to mapOf("Web.enabled" to "true"))).second
+    check(errs(r2).size == 1 && errs(r2)[0]["field"] == "Web.password" && errs(r2)[0]["code"] == "web-needs-password", "validate: the rule between settings")
+    check(warns(call("POST", "/api/validate", mapOf("changes" to mapOf("Photos.extensions" to "jpg, heic"))).second).size == 1, "validate: a warning")
+    check(call("POST", "/api/validate", mapOf("changes" to mapOf("Server.nope" to "1"))).first == 400, "unknown setting: refused")
+    check(call("POST", "/api/validate", mapOf("changes" to mapOf("Server.user" to "a\nb"))).first == 400, "value on two lines: refused")
+    check(call("POST", "/api/validate", "x").first == 400 && api.handle("POST", "/api/validate", "{").code == 400, "bad bodies refused")
+    check(file == DEFAULT_INI, "validate writes nothing")
+
+    check(call("POST", "/api/save", mapOf("revision" to "old", "changes" to mapOf("Server.port" to "2121"))).first == 409 && file == DEFAULT_INI, "old revision: conflict, nothing written")
+    val (c3, r3) = call("POST", "/api/save", mapOf("revision" to rev, "changes" to mapOf("Server.port" to "70000")))
+    check(c3 == 422 && errs(r3).isNotEmpty() && file == DEFAULT_INI, "error: not saved")
+    val (c4, r4) = call("POST", "/api/save", mapOf("revision" to rev, "changes" to mapOf("Server.port" to "2121", "Device.name" to "Camera 1")))
+    check(c4 == 200 && (r4["values"] as Map<*, *>)["Server.port"] == "2121" && r4["revision"] != rev, "saved")
+    check(file.contains("\nport = 2121\n") && file.contains("\nname = Camera 1\n") && file.lines().size == DEFAULT_INI.lines().size &&
+        file.lines().filter { it.startsWith(";") } == DEFAULT_INI.lines().filter { it.startsWith(";") }, "saved into the file, comments kept")
+    check(saved.let { it != null && it.first.port == 21 && it.second.port == 2121 }, "onSaved: before and after")
+    check(call("POST", "/api/save", mapOf("revision" to rev, "changes" to mapOf("Server.port" to "21"))).first == 409, "a second computer with the old revision: conflict")
+
+    val rev2 = r4["revision"] as String
+    val (c5, r5) = call("POST", "/api/check", mapOf("text" to "[Server]\nport = x\n"))
+    check(c5 == 200 && errs(r5).size == 1 && (errs(r5)[0]["text"] as String).startsWith("Line 2: [Server] port"), "expert mode: check")
+    check(call("POST", "/api/save-text", mapOf("revision" to rev2, "text" to "[Server]\nport = x\n")).first == 422, "expert mode: an error is not saved")
+    val t = call("GET", "/api/text").second
+    check(t["text"] == file && t["revision"] == rev2, "expert mode: the text")
+    check(call("POST", "/api/save-text", mapOf("revision" to rev2, "text" to file.replace("port = 2121", "port = 2122"))).first == 200 && file.contains("port = 2122"), "expert mode: saved")
+
+    file = Connect.setValue(Connect.setValue(file, "Web", "enabled", "true"), "Web", "password", "secret1")
+    val d = call("GET", "/api/defaults").second
+    val dv = d["values"] as Map<*, *>
+    check(dv["Server.port"] == "21" && dv["Web.password"] == "secret1" && dv["Web.enabled"] == "true" && dv["Device.name"] == "Camera 1", "defaults keep the page settings and the name")
+    check(Config.check(d["text"] as String).second.isEmpty(), "defaults text: no problem")
+
+    // who may ask
+    val page = "<html>form</html>".toByteArray()
+    var access = SettingsHttp.Access(false, "")
+    val http = SettingsHttp(api, page, "tok123") { access }
+    val lo = java.net.InetAddress.getByName("127.0.0.1")
+    val lan = java.net.InetAddress.getByName("192.168.50.23")
+    val wan = java.net.InetAddress.getByName("8.8.8.8")
+    val json = mapOf("content-type" to "application/json", "x-lps" to "1")
+    fun ask(m: String, path: String, h: Map<String, String> = emptyMap(), from: java.net.InetAddress = lo, body: String = "") =
+        http.respond(SettingsHttp.Request(m, path, h, body, from))
+    check(ask("GET", "/").code == 200 && String(ask("GET", "/").body) == "<html>form</html>", "inside the phone: the page")
+    check(ask("GET", "/api/info").code == 403, "inside the phone without the token: refused")
+    check(ask("GET", "/api/info", mapOf("x-lps-token" to "tok12")).code == 403, "wrong token: refused")
+    check(ask("GET", "/api/info", mapOf("x-lps-token" to "tok123")).code == 200, "with the token: allowed")
+    check(ask("POST", "/api/validate", mapOf("x-lps-token" to "tok123"), body = "{\"changes\":{}}").code == 403, "POST without X-LPS: refused")
+    check(ask("POST", "/api/validate", mapOf("x-lps-token" to "tok123", "x-lps" to "1", "content-type" to "text/plain"), body = "{\"changes\":{}}").code == 403, "POST not JSON: refused")
+    check(ask("POST", "/api/validate", mapOf("x-lps-token" to "tok123") + json, body = "{\"changes\":{}}").code == 200, "POST from the page: allowed")
+    check(ask("GET", "/other").code == 404 && ask("DELETE", "/api/info").code == 405, "other paths and methods")
+    check(ask("GET", "/", from = lan).code == 403, "network, page not allowed: refused")
+    access = SettingsHttp.Access(true, "secret1")
+    val r401 = ask("GET", "/", from = lan)
+    check(r401.code == 401 && r401.headers["WWW-Authenticate"]?.startsWith("Basic") == true, "network: the password is asked")
+    fun basic(u: String, p: String) = mapOf("authorization" to "Basic " + java.util.Base64.getEncoder().encodeToString("$u:$p".toByteArray()))
+    check(ask("GET", "/api/info", basic("x", "wrong"), lan).code == 401, "network: wrong password refused")
+    check(ask("GET", "/api/info", basic("any", "secret1"), lan).code == 200 && ask("GET", "/", basic("", "secret1"), lan).code == 200, "network: right password, any user")
+    check(ask("GET", "/api/info", basic("any", "secret1") + mapOf("x-lps-token" to "tok123"), wan).code == 403, "public address: refused")
+    check(ask("POST", "/api/validate", basic("a", "secret1"), lan, "{\"changes\":{}}").code == 403, "network POST without X-LPS: refused")
+    check(SettingsHttp.isPrivate(java.net.InetAddress.getByName("10.1.2.3")) && SettingsHttp.isPrivate(java.net.InetAddress.getByName("172.20.0.1")) &&
+        !SettingsHttp.isPrivate(java.net.InetAddress.getByName("172.32.0.1")) && SettingsHttp.isPrivate(java.net.InetAddress.getByName("fd00::1")), "private addresses")
+
+    // real sockets
+    val port = http.startLocal()
+    fun raw(port: Int, request: String): String = java.net.Socket("127.0.0.1", port).use { s ->
+        s.soTimeout = 5000
+        s.getOutputStream().write(request.toByteArray(Charsets.UTF_8))
+        s.getInputStream().readBytes().toString(Charsets.UTF_8)
+    }
+    val got = raw(port, "GET /api/info HTTP/1.1\r\nHost: x\r\nX-LPS-Token: tok123\r\n\r\n")
+    check(got.startsWith("HTTP/1.1 200 ") && got.contains("X-Frame-Options: DENY") && got.endsWith("}"), "socket: info")
+    val body = "{\"changes\":{\"Server.port\":\"0\"}}"
+    val got2 = raw(port, "POST /api/validate HTTP/1.1\r\nX-LPS-Token: tok123\r\nX-LPS: 1\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\n\r\n$body")
+    check(got2.startsWith("HTTP/1.1 200 ") && got2.contains("\"code\":\"range\""), "socket: validate")
+    check(raw(port, "GARBAGE\r\n\r\n").startsWith("HTTP/1.1 400 "), "socket: malformed request")
+    check(raw(port, "POST /api/check HTTP/1.1\r\nContent-Length: 999999999\r\n\r\n").startsWith("HTTP/1.1 400 "), "socket: too large refused")
+    val np = http.setNetwork(true, 38080)
+    check(np in 38080 until 38100 && http.networkPort == np, "network listener on")
+    check(raw(np, "GET /api/info HTTP/1.1\r\nX-LPS-Token: tok123\r\n\r\n").startsWith("HTTP/1.1 200 "), "network listener answers")
+    check(http.setNetwork(true, 38080) == np, "same port kept")
+    check(http.setNetwork(false, 38080) == 0 && http.networkPort == 0 && http.localPort == port, "network off, inside the phone still on")
+    http.stop()
+    check(http.localPort == 0, "stopped")
+}
+
+fun problemTextChecks() {
+    val timeout = java.net.SocketTimeoutException("failed to connect to /192.168.50.1 (port 21) from /192.168.1.230 (port 50454) after 10000ms")
+    val t1 = Connect.problemText(timeout, 10)
+    val t2 = Connect.problemText(java.net.SocketTimeoutException("failed to connect to /192.168.50.1 (port 21) from /192.168.1.230 (port 50456) after 10000ms"), 10)
+    check(t1 == t2, "problem text: the same at each try")
+    check(t1.startsWith("no answer in 10 s"), "problem text: timeout")
+    check(!t1.contains("50454"), "problem text: no local port")
+    check(Connect.problemText(java.net.ConnectException("failed to connect to /192.168.1.212 (port 21) from /192.168.1.230 (port 40000): connect failed: ECONNREFUSED (Connection refused)"), 10)
+        .contains("refuses the connection"), "problem text: refused")
+    check(Connect.problemText(java.net.ConnectException("connect failed: EHOSTUNREACH (No route to host)"), 10)
+        .contains("cannot be reached"), "problem text: unreachable")
+    check(Connect.problemText(java.net.UnknownHostException("nas.local"), 10).contains("not known"), "problem text: unknown name")
+    check(Connect.problemText(FtpReplyException(530, "530 Login incorrect."), 10) == "530 Login incorrect", "problem text: FTP answer kept")
+    check(Connect.problemText(java.io.IOException("the server closed the connection"), 10) == "the server closed the connection", "problem text: other texts kept")
+    check(Connect.problemText(java.io.IOException(), 10) == "IOException", "problem text: no message")
+}
+
 fun main(args: Array<String>) {
     configChecks()
-    if (args.isNotEmpty()) schemaChecks(args[0]) else { failed++; println("FAILED: the repository folder is missing (scripts/run-host-checks.ps1 passes it)") }
+    if (args.isNotEmpty()) { schemaChecks(args[0]); apiChecks(args[0]) } else { failed++; println("FAILED: the repository folder is missing (scripts/run-host-checks.ps1 passes it)") }
     loopChecks()
     subnetChecks()
     ftpChecks()
     connectChecks()
+    problemTextChecks()
     println("$checks checks, $failed failed")
     exitProcess(if (failed == 0) 0 else 1)
 }

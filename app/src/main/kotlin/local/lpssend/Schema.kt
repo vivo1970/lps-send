@@ -58,6 +58,8 @@ class Schema(
         val patternHelp: String,
         val options: List<Option>,
         val minCount: Int,
+        val minLen: Int,
+        val maxLen: Int,
     ) {
         val id: String get() = "$section.$key"
 
@@ -76,8 +78,8 @@ class Schema(
                     "host" -> "Write an IPv4 address such as ${ex.firstOrNull() ?: "192.168.50.1"}, or a name."
                     "ipv4" -> "Write an IPv4 address such as ${ex.firstOrNull() ?: "192.168.50.1"}."
                     "path" -> "Write a folder such as ${ex.firstOrNull() ?: "DCIM/Camera"}, without '..'."
-                    "text" -> if (patternHelp.isNotEmpty()) "Write $patternHelp." else "Write a text."
-                    "password" -> "Write the password."
+                    "text" -> if (patternHelp.isNotEmpty()) "Write $patternHelp." else if (maxLen > 0) "Write at most $maxLen characters." else "Write a text."
+                    "password" -> if (minLen > 0) "Write a password of $minLen to ${if (maxLen > 0) maxLen else 64} characters." else "Write the password."
                     else -> ""
                 }
                 val empty = if (allowEmpty && emptyMeans.isNotEmpty()) " Empty = $emptyMeans." else ""
@@ -125,6 +127,8 @@ class Schema(
                             Option(o.str("value"), o.str("label", o.str("value")), o.str("help"))
                         },
                         minCount = x.long("min_count")?.toInt() ?: 0,
+                        minLen = x.long("min_len")?.toInt() ?: 0,
+                        maxLen = x.long("max_len")?.toInt() ?: 0,
                     )
                 })
             }

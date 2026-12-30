@@ -27,7 +27,9 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.graphics.drawable.GradientDrawable
+import android.graphics.Bitmap
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -59,6 +61,10 @@ class MainActivity : Activity() {
             addView(button, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
             addView(dot, LayoutParams((22 * d).toInt(), (22 * d).toInt(), Gravity.CENTER_VERTICAL or Gravity.START).apply { leftMargin = (14 * d).toInt() })
             set(null, null, true)
+        }
+
+        fun onLongTap(action: () -> Unit) {
+            button.setOnLongClickListener { action(); true }
         }
 
         /** [detail]: second line; [dotColor]: null = no dot; [active] false: grey and not pressable. */
@@ -102,6 +108,7 @@ class MainActivity : Activity() {
     private var afterPermission: (() -> Unit)? = null
     private val clock = SimpleDateFormat("HH:mm:ss", Locale.ROOT)
     @Volatile private var testing = false
+    @Volatile private var testingAgain = false                         // the retest every few seconds: the last result stays
     @Volatile private var testResult: Triple<String, String?, String>? = null   // (server key, null = OK or the problem, server name)
     private var testTime = ""
     private var testAt = 0L
@@ -191,7 +198,8 @@ class MainActivity : Activity() {
         root.addView(startBtn, lp())
         // 4) Send newest photo now / Settings, side by side and as high as each other
         nowBtn = StateButton("Send newest photo now", GREEN) { withChecks { SendService.send(this, SendService.ACTION_SEND_NOW) } }
-        settingsBtn = StateButton("Settings", ORANGE) { startActivity(Intent(this, ConfigActivity::class.java)) }
+        settingsBtn = StateButton("Settings", ORANGE) { startActivity(Intent(this, SettingsActivity::class.java)) }
+        settingsBtn.onLongTap { showSettingsAddress() }
         root.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             isBaselineAligned = false
@@ -228,8 +236,47 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        SettingsServer.ensure(this)
         ui.post(refresh)
     }
+
+    /** Settings held: the address of the settings page on the network, with a QR code to open it from another device. */
+    private fun showSettingsAddress() {
+        SettingsServer.ensure(this)
+        val urls = SettingsServer.networkUrls()
+        val note = SettingsServer.portNote(this)
+        if (urls.isEmpty()) {
+            AlertDialog.Builder(this).setTitle("Settings from a computer")
+                .setMessage((if (note.isNotEmpty()) "$note\n\n" else "") + "To open the settings from a computer on the same network: press Settings, " +
+                    "turn on \"Allow from the network\" and set a password, then Save. Then hold Settings again for the address.")
+                .setPositiveButton("Settings") { _, _ -> startActivity(Intent(this, SettingsActivity::class.java)) }
+                .setNegativeButton("Close", null).show()
+            return
+        }
+        val d = resources.displayMetrics.density
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((20 * d).toInt(), (8 * d).toInt(), (20 * d).toInt(), 0) }
+        box.addView(TextView(this).apply {
+            text = "Open this address in the browser of a computer or tablet on the same network; the browser asks for " +
+                "the page password (any user name).\n\n" + urls.joinToString("\n") + (if (note.isNotEmpty()) "\n\n$note" else "")
+            textSize = 15f
+            setTextIsSelectable(true)
+        })
+        qrBitmap(urls.first(), (220 * d).toInt())?.let { bmp ->
+            box.addView(ImageView(this).apply { setImageBitmap(bmp); setPadding(0, (12 * d).toInt(), 0, 0) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        AlertDialog.Builder(this).setTitle("Settings from a computer").setView(ScrollView(this).apply { addView(box) })
+            .setPositiveButton("Close", null).show()
+    }
+
+    private fun qrBitmap(text: String, size: Int): Bitmap? = try {
+        val m = com.google.zxing.qrcode.QRCodeWriter().encode(text, com.google.zxing.BarcodeFormat.QR_CODE, size, size,
+            mapOf(com.google.zxing.EncodeHintType.MARGIN to 2))
+        Bitmap.createBitmap(m.width, m.height, Bitmap.Config.ARGB_8888).apply {
+            val px = IntArray(m.width * m.height) { if (m.get(it % m.width, it / m.width)) Color.BLACK else Color.WHITE }
+            setPixels(px, 0, m.width, 0, 0, m.width, m.height)
+        }
+    } catch (e: Exception) { null }
 
     override fun onPause() {
         ui.removeCallbacks(refresh)
@@ -270,12 +317,12 @@ class MainActivity : Activity() {
         val t = testResult
         val tested = t != null && t.first == key
         if (valid && !testing && (!tested || System.currentTimeMillis() - testAt > RETEST_MS)) testServer(false)
-        val connected = valid && tested && t!!.second == null
+        val connected = valid && tested && t.second == null
         when {
-            testing -> testBtn.set("Testing $server...", YELLOW, true)
+            testing && !(testingAgain && tested) -> testBtn.set("Testing $server...", YELLOW, true)
             !valid -> testBtn.set("Correct the settings first", RED, true)
             !tested -> testBtn.set("Not tested yet", YELLOW, true)
-            t!!.second == null -> testBtn.set("Connected to $server" + (if (t.third.isNotEmpty()) " (${t.third.trimEnd('.', ' ').take(26)})" else ""), GREEN, true)
+            t.second == null -> testBtn.set("Connected to $server" + (if (t.third.isNotEmpty()) " (${t.third.trimEnd('.', ' ').take(26)})" else ""), GREEN, true)
             else -> testBtn.set("Not connected to $server: ${t.second}", RED, true)
         }
 
@@ -290,7 +337,8 @@ class MainActivity : Activity() {
             startBtn.set("Stopped. Sends each new photo of ${cfg.location} to $server", GREY, connected)
         }
         nowBtn.set(null, null, connected)
-        settingsBtn.set(null, null, true)
+        val pageUrls = SettingsServer.networkUrls()
+        settingsBtn.set(if (pageUrls.isNotEmpty()) "Also from a PC: hold for the address" else null, null, true)
 
         // background sending: shown whatever its state, with the way to change it
         if (ignoringBattery()) batteryBtn.set("Not limited: sending goes on with the screen off. Tap to change", GREEN, true)
@@ -316,6 +364,7 @@ class MainActivity : Activity() {
         if (errors.isNotEmpty()) { if (manual) message("The settings have errors", errors.joinToString("\n\n"), false); return }
         if (testing) return
         testing = true
+        testingAgain = !manual && testResult?.first == serverKey(cfg)   // same server: no "Testing..." that moves the buttons
         show()
         Thread {
             val r = Networks.test(this, cfg)
@@ -450,7 +499,7 @@ class MainActivity : Activity() {
         try { Config.parse(SendService.configFile(this).readText(), errors) } catch (e: Exception) { errors.add(e.toString()) }
         if (errors.isNotEmpty()) {
             AlertDialog.Builder(this).setTitle("The settings have errors").setMessage(errors.joinToString("\n\n"))
-                .setPositiveButton("Settings") { _, _ -> startActivity(Intent(this, ConfigActivity::class.java).putStringArrayListExtra(ConfigActivity.EXTRA_ERRORS, errors)) }
+                .setPositiveButton("Settings") { _, _ -> startActivity(Intent(this, SettingsActivity::class.java)) }
                 .setNegativeButton("Cancel", null).show()
             return
         }

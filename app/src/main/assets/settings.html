@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<!-- The settings form of Live Photo Show (docs/SETTINGS-DESIGN.md of Live Photo Show Basic): built from /api/schema,
+     checked by the program (/api/validate), never saved with an error. Expert mode: the whole settings file. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings</title>
+<style>
+  :root { --orange: #f2994a; --red: #c62828; --yellow: #8a6d00; --green: #1e8449; --line: #ddd; --muted: #666; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #222; background: #f6f6f6; }
+  header { background: var(--orange); color: #fff; padding: 12px 16px; position: sticky; top: 0; z-index: 2; }
+  header h1 { margin: 0; font-size: 20px; }
+  header .sub { font-size: 14px; opacity: .95; }
+  main { max-width: 760px; margin: 0 auto; padding: 12px 12px 120px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 12px 0; }
+  .card h2 { margin: 0 0 4px; font-size: 18px; }
+  .card > .help { color: var(--muted); font-size: 14px; margin: 0 0 8px; }
+  .field { padding: 10px 0; border-top: 1px solid #eee; }
+  .field:first-of-type { border-top: 0; }
+  .field label.name { font-weight: 600; display: block; }
+  .field .help { color: var(--muted); font-size: 14px; margin: 2px 0 6px; }
+  .field input[type=text], .field input[type=password], .field input[type=number], .field select {
+    width: 100%; font: inherit; padding: 8px; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+  .field.off { opacity: .5; }
+  .field .why { font-size: 13px; color: var(--muted); font-style: italic; }
+  .field.err input, .field.err select { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
+  .msg { font-size: 14px; margin-top: 6px; padding: 6px 8px; border-radius: 6px; }
+  .msg.error { background: #fdecea; color: var(--red); }
+  .msg.warning { background: #fff8e1; color: var(--yellow); }
+  .msg .hint { display: block; color: #333; margin-top: 2px; }
+  .switch { display: flex; align-items: center; gap: 8px; }
+  .switch input { width: 22px; height: 22px; }
+  .choices label { display: inline-flex; align-items: center; gap: 4px; margin-right: 14px; }
+  .pw { display: flex; gap: 6px; } .pw input { flex: 1; }
+  details > summary { cursor: pointer; color: #333; font-weight: 600; padding: 8px 0; }
+  #problems a { color: inherit; }
+  #problems ul { margin: 4px 0 0; padding-left: 20px; }
+  .bar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid var(--line); padding: 10px 12px;
+    display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; z-index: 2; }
+  button { font: inherit; padding: 10px 16px; border-radius: 6px; border: 1px solid #999; background: #fff; cursor: pointer; }
+  button.main { background: var(--green); color: #fff; border-color: var(--green); font-weight: 600; }
+  button:disabled { opacity: .45; cursor: default; }
+  #state { width: 100%; text-align: center; font-size: 14px; color: var(--muted); }
+  textarea { width: 100%; min-height: 60vh; font: 13px/1.35 ui-monospace, Consolas, monospace; padding: 8px; border: 1px solid #bbb; border-radius: 6px; }
+  .hidden { display: none !important; }
+  @media (max-width: 600px) {
+    body { font-size: 15px; }
+    header { padding: 8px 12px; } header h1 { font-size: 17px; } header .sub { font-size: 13px; }
+    main { padding: 6px 8px 110px; }
+    .card { padding: 8px 10px; margin: 8px 0; }
+    .card h2 { font-size: 16px; }
+    .field { padding: 8px 0; }
+    .field .help, .card > .help { font-size: 13px; }
+    .bar { padding: 6px; gap: 6px; flex-wrap: nowrap; display: grid; grid-template-columns: 2fr 2fr 2fr 2fr; }
+    #state { grid-column: 1 / -1; font-size: 13px; }
+    button { padding: 8px 4px; font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+<header><h1 id="title">Settings</h1><div class="sub" id="subtitle"></div></header>
+<main>
+  <div id="problems" class="card hidden"></div>
+  <div id="form"></div>
+  <div id="expert" class="hidden">
+    <div class="card">
+      <h2>Expert mode: the settings file</h2>
+      <p class="help">The whole file, with an explanation above each setting. It is checked with the same rules: a file with errors is not saved.</p>
+      <textarea id="text" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    </div>
+  </div>
+</main>
+<div class="bar">
+  <div id="state">Loading...</div>
+  <button id="save" class="main" disabled>Save</button>
+  <button id="undo" disabled>Undo</button>
+  <button id="defaults">Defaults</button>
+  <button id="mode">Expert mode</button>
+</div>
+<script>
+"use strict";
+const token = new URLSearchParams(location.hash.slice(1)).get("token") || "";
+let schema = null, info = {}, loaded = {}, values = {}, revision = "", expert = false, textRevision = "";
+let checkTimer = 0, checkSeq = 0, lastReport = { errors: [], warnings: [] };
+const $ = id => document.getElementById(id);
+const el = (tag, attrs, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  for (const k of kids) if (k !== null && k !== undefined) e.append(k);
+  return e;
+};
+
+async function api(method, path, body) {
+  const headers = { "X-LPS-Token": token };
+  if (body !== undefined) { headers["Content-Type"] = "application/json"; headers["X-LPS"] = "1"; }
+  const r = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store" });
+  const raw = await r.text().catch(() => "");
+  let data;
+  try { data = JSON.parse(raw); } catch (e) { data = { error: raw || r.statusText }; }
+  return { status: r.status, data };
+}
+
+function settings() { return schema.sections.flatMap(s => s.settings.map(x => Object.assign({ id: s.name + "." + x.key, section: s.name }, x))); }
+function byId(id) { return settings().find(s => s.id === id); }
+function changes() { const c = {}; for (const s of settings()) if (values[s.id] !== loaded[s.id]) c[s.id] = values[s.id]; return c; }
+function dirty() { return Object.keys(changes()).length > 0; }
+
+function holds(cond) {
+  if (!cond) return true;
+  if (cond.all) return cond.all.every(holds);
+  if (cond.any) return cond.any.some(holds);
+  if (cond.not) return !holds(cond.not);
+  const v = (values[cond.field] || "").trim().toLowerCase();
+  if ("is" in cond) return v === String(cond.is).toLowerCase();
+  if ("in" in cond) return cond.in.map(x => String(x).toLowerCase()).includes(v);
+  if (cond.empty) return v === "";
+  if (cond.not_empty) return v !== "";
+  if (cond.contains_any) return v.split(/[,; ]+/).some(x => cond.contains_any.includes(x));
+  return true;
+}
+function describe(cond) {
+  if (cond && "is" in cond) { const s = byId(cond.field); return (s ? '"' + s.label + '"' : cond.field) + " is " + (cond.is === "true" ? "on" : cond.is === "false" ? "off" : cond.is); }
+  return "other settings allow it";
+}
+
+function control(s) {
+  const v = values[s.id] ?? "";
+  const set = x => { values[s.id] = x; changed(); };
+  if (s.type === "bool") {
+    const c = el("input", { type: "checkbox", id: "f-" + s.id, onchange: e => set(e.target.checked ? "true" : "false") });
+    c.checked = /^(true|yes|on|1)$/i.test(v.trim());
+    return el("label", { class: "switch" }, c, el("span", {}, "On"));
+  }
+  if (s.type === "multichoice") {
+    const now = v.split(/[,; ]+/).map(x => x.trim().replace(/^\./, "").toLowerCase()).filter(x => x);
+    const box = el("div", { class: "choices", id: "f-" + s.id });
+    for (const o of s.options) {
+      const c = el("input", { type: "checkbox", value: o.value, title: o.help || "" });
+      c.checked = now.includes(o.value);
+      c.addEventListener("change", () => set([...box.querySelectorAll("input:checked")].map(x => x.value).join(", ")));
+      box.append(el("label", { title: o.help || "" }, c, o.label));
+    }
+    return box;
+  }
+  if (s.type === "choice") {
+    const sel = el("select", { id: "f-" + s.id, onchange: e => set(e.target.value) });
+    for (const o of s.options) { const op = el("option", { value: o.value }, o.label); if (o.value === v.trim().toLowerCase()) op.selected = true; sel.append(op); }
+    return sel;
+  }
+  const attrs = { id: "f-" + s.id, autocomplete: "off", autocapitalize: "off", spellcheck: "false", oninput: e => set(e.target.value) };
+  if (s.type === "int" || s.type === "number" || s.type === "port") {
+    Object.assign(attrs, { type: "text", inputmode: s.type === "number" ? "decimal" : "numeric" });
+  } else attrs.type = s.type === "password" ? "password" : "text";
+  if (s.max_len) attrs.maxlength = String(s.max_len + 10);
+  if (s.allow_empty && s.empty_means) attrs.placeholder = "empty = " + s.empty_means;
+  else if (s.examples && s.examples.filter(x => x).length) attrs.placeholder = "for example " + s.examples.filter(x => x)[0];
+  const input = el("input", attrs);
+  input.value = v;
+  if (s.type !== "password") return input;
+  const show = el("button", { type: "button", onclick: () => { input.type = input.type === "password" ? "text" : "password"; show.textContent = input.type === "password" ? "Show" : "Hide"; } }, "Show");
+  return el("div", { class: "pw" }, input, show);
+}
+
+function field(s) {
+  const unit = s.unit ? " (" + s.unit + ")" : "";
+  return el("div", { class: "field", id: "w-" + s.id },
+    el("label", { class: "name", for: "f-" + s.id }, s.label + unit),
+    el("div", { class: "help" }, s.help || ""),
+    control(s),
+    el("div", { class: "why hidden" }),
+    el("div", { class: "msgs" }));
+}
+
+function build() {
+  const form = $("form");
+  form.innerHTML = "";
+  for (const sec of schema.sections) {
+    const card = el("div", { class: "card" }, el("h2", {}, sec.label || sec.name), el("p", { class: "help" }, sec.help || ""));
+    const basic = sec.settings.filter(x => x.level !== "advanced"), more = sec.settings.filter(x => x.level === "advanced");
+    for (const x of basic) card.append(field(Object.assign({ id: sec.name + "." + x.key, section: sec.name }, x)));
+    if (more.length) {
+      const d = el("details", { id: "more-" + sec.name }, el("summary", {}, basic.length ? "More settings" : "Settings"));
+      for (const x of more) d.append(field(Object.assign({ id: sec.name + "." + x.key, section: sec.name }, x)));
+      card.append(d);
+    }
+    form.append(card);
+  }
+  refreshActive();
+}
+
+function refreshActive() {
+  for (const s of settings()) {
+    const w = $("w-" + s.id); if (!w) continue;
+    const on = holds(s.active_when);
+    w.classList.toggle("off", !on);
+    const why = w.querySelector(".why");
+    why.classList.toggle("hidden", on);
+    why.textContent = on ? "" : "Used only when " + describe(s.active_when) + ".";
+  }
+}
+
+function changed() {
+  refreshActive();
+  updateBar();
+  clearTimeout(checkTimer);
+  checkTimer = setTimeout(check, 400);
+}
+
+async function check() {
+  const seq = ++checkSeq;
+  const r = await api("POST", "/api/validate", { changes: changes() });
+  if (seq !== checkSeq) return;
+  if (r.status === 200) showReport(r.data); else setState("Cannot check: " + (r.data.error || r.status));
+}
+
+function rulesFor(code) { return (schema.rules || []).find(r => r.id === code); }
+// A rule's own text for the form when it has one; else the program's text after the name of the setting
+// ("Port = 0 must be between 1 and 65535.").
+function formText(p) {
+  const rule = rulesFor(p.code);
+  if (rule && rule.form_message) return rule.form_message;
+  const s = p.field ? byId(p.field) : null;
+  return s ? s.label + " " + p.message : p.text;
+}
+
+function showReport(rep) {
+  lastReport = { errors: rep.errors || [], warnings: rep.warnings || [] };
+  for (const w of document.querySelectorAll(".field")) { w.classList.remove("err"); w.querySelector(".msgs").innerHTML = ""; }
+  const box = $("problems");
+  const all = lastReport.errors.concat(lastReport.warnings);
+  const list = el("ul");
+  for (const p of all) {
+    const rule = rulesFor(p.code);
+    const fields = rule && rule.fields && rule.fields.length ? rule.fields : (p.field ? [p.field] : []);
+    const label = id => { const s = byId(id); return s ? s.label : id; };
+    for (const id of fields) {
+      const w = $("w-" + id); if (!w) continue;
+      if (p.level === "error") w.classList.add("err");
+      const d = w.closest("details"); if (d) d.open = true;
+      const text = formText(p);
+      w.querySelector(".msgs").append(el("div", { class: "msg " + p.level }, text, id === p.field && p.hint ? el("span", { class: "hint" }, p.hint) : null));
+    }
+    const where = fields.length ? el("a", { href: "#w-" + fields[0] }, fields.map(label).join(" + ")) : el("span", {}, p.line ? "Line " + p.line : "Settings file");
+    list.append(el("li", { class: p.level }, where, ": ", formText(p)));
+  }
+  box.innerHTML = "";
+  if (all.length) {
+    const n = lastReport.errors.length, w = lastReport.warnings.length;
+    box.append(el("strong", {}, n ? (n === 1 ? "1 error" : n + " errors") + ": not saved until corrected." : (w === 1 ? "1 note" : w + " notes") + " (saving is allowed)."), list);
+  }
+  box.classList.toggle("hidden", !all.length);
+  box.style.borderColor = lastReport.errors.length ? "var(--red)" : "#e0c060";
+  updateBar();
+}
+
+function setState(t) { $("state").textContent = t; }
+function updateBar() {
+  if (expert) { $("save").disabled = false; $("undo").disabled = false; return; }
+  const errs = lastReport.errors.length, d = dirty();
+  $("save").disabled = !d || errs > 0;
+  $("undo").disabled = !d;
+  setState(errs ? "Correct the " + (errs === 1 ? "error" : errs + " errors") + " to save." : d ? "Changes not saved yet." : "Saved settings.");
+}
+
+async function load() {
+  const r = await api("GET", "/api/values");
+  if (r.status !== 200) { setState("Cannot read the settings: " + (r.data.error || r.status)); return false; }
+  loaded = Object.assign({}, r.data.values); values = Object.assign({}, r.data.values); revision = r.data.revision;
+  build(); showReport(r.data);
+  return true;
+}
+
+async function save() {
+  if (expert) return saveText();
+  const r = await api("POST", "/api/save", { revision, changes: changes() });
+  if (r.status === 200) {
+    loaded = Object.assign({}, r.data.values); values = Object.assign({}, r.data.values); revision = r.data.revision;
+    showReport(r.data); setState(info.saved_note || "Saved.");
+  } else if (r.status === 422) { showReport(r.data); setState("Not saved: correct the errors first."); }
+  else if (r.status === 409) { alert(r.data.message); await load(); }
+  else setState("Not saved: " + (r.data.error || r.status));
+}
+
+async function openExpert() {
+  if (dirty() && !confirm("The changes in the form are not saved. Open expert mode anyway (they are lost)?")) return;
+  const r = await api("GET", "/api/text");
+  if (r.status !== 200) { setState("Cannot read the file: " + (r.data.error || r.status)); return; }
+  $("text").value = r.data.text; textRevision = r.data.revision;
+  expert = true; $("form").classList.add("hidden"); $("expert").classList.remove("hidden"); $("mode").textContent = "Form";
+  $("undo").textContent = "Check"; $("problems").classList.add("hidden");
+  setState("Expert mode: Check shows the errors, Save saves only a file without errors.");
+  updateBar();
+}
+async function closeExpert() {
+  expert = false; $("form").classList.remove("hidden"); $("expert").classList.add("hidden"); $("mode").textContent = "Expert mode";
+  $("undo").textContent = "Undo";
+  await load();
+}
+function showTextReport(rep) {
+  const box = $("problems"), all = (rep.errors || []).concat(rep.warnings || []);
+  box.innerHTML = "";
+  if (all.length) {
+    const list = el("ul");
+    for (const p of all) list.append(el("li", {}, p.text, p.hint ? el("div", { class: "msg error" }, p.hint) : null));
+    box.append(el("strong", {}, (rep.errors || []).length ? "Errors: the file is not saved until they are corrected." : "Notes (saving is allowed):"), list);
+  }
+  box.classList.toggle("hidden", !all.length);
+  return (rep.errors || []).length;
+}
+async function checkText() {
+  const r = await api("POST", "/api/check", { text: $("text").value });
+  if (r.status === 200) setState(showTextReport(r.data) ? "The file has errors." : "No errors.");
+}
+async function saveText() {
+  const r = await api("POST", "/api/save-text", { revision: textRevision, text: $("text").value });
+  if (r.status === 200) { showTextReport(r.data); textRevision = r.data.revision; setState(info.saved_note || "Saved."); }
+  else if (r.status === 422) { showTextReport(r.data); setState("Not saved: correct the errors first."); }
+  else if (r.status === 409) { alert(r.data.message); const t = await api("GET", "/api/text"); $("text").value = t.data.text; textRevision = t.data.revision; }
+  else setState("Not saved: " + (r.data.error || r.status));
+}
+
+async function defaults() {
+  const r = await api("GET", "/api/defaults");
+  if (r.status !== 200) return;
+  if (expert) { $("text").value = r.data.text; setState("Defaults loaded (not saved yet). " + (info.defaults_note || "")); return; }
+  values = Object.assign({}, r.data.values); build(); changed();
+  setState("Defaults loaded (not saved yet). " + (info.defaults_note || ""));
+}
+
+$("save").onclick = save;
+$("undo").onclick = () => { if (expert) return checkText(); values = Object.assign({}, loaded); build(); changed(); };
+$("defaults").onclick = defaults;
+$("mode").onclick = () => expert ? closeExpert() : openExpert();
+window.addEventListener("beforeunload", e => { if (!expert && dirty()) { e.preventDefault(); e.returnValue = ""; } });
+
+(async () => {
+  const i = await api("GET", "/api/info");
+  if (i.status !== 200) { setState(i.status === 403 ? (i.data.error || "Not allowed.") : "Cannot open the settings (" + i.status + ")."); return; }
+  info = i.data;
+  const s = await api("GET", "/api/schema");
+  schema = s.data;
+  document.title = info.name + " settings - " + info.device_name;
+  $("title").textContent = info.name + " settings";
+  $("subtitle").textContent = info.device_name + "  -  version " + info.version;
+  await load();
+})();
+</script>
+</body>
+</html>

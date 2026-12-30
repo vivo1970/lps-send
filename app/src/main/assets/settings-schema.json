@@ -76,6 +76,44 @@
           "help": "Off: only photos taken after Start sending. On: at Start, the newest photo already in the folder is sent too."
         }
       ]
+    },
+    {
+      "name": "Device",
+      "label": "This phone",
+      "help": "How this phone is called on the settings page.",
+      "settings": [
+        {
+          "key": "name", "type": "text", "default": "", "level": "basic", "allow_empty": true, "max_len": 40,
+          "empty_means": "the phone model",
+          "label": "Phone name",
+          "help": "Shown in the title of the settings page: with many phones you see which one you are changing.",
+          "examples": ["Camera 1", "Stage left"]
+        }
+      ]
+    },
+    {
+      "name": "Web",
+      "label": "Settings from a computer",
+      "help": "This page can also be opened from a computer on the same network, for example to set up many phones from one PC. Inside the app it always works.",
+      "settings": [
+        {
+          "key": "enabled", "type": "bool", "default": "false", "level": "basic", "applies": "now",
+          "label": "Allow from the network",
+          "help": "On: the page is also at http://<address of this phone>:<port>/ (the main screen shows the address and a QR code when Settings is held). It answers while the app is open or sending."
+        },
+        {
+          "key": "port", "type": "int", "min": 1024, "max": 65535, "default": "8080", "level": "advanced", "applies": "now",
+          "active_when": { "field": "Web.enabled", "is": "true" },
+          "label": "Port of the page",
+          "help": "The port in the address of the page."
+        },
+        {
+          "key": "password", "type": "password", "default": "", "level": "basic", "allow_empty": true, "min_len": 4, "max_len": 64,
+          "active_when": { "field": "Web.enabled", "is": "true" },
+          "label": "Password of the page",
+          "help": "Asked by the browser on the computer (any user name). Needed to allow the page from the network."
+        }
+      ]
     }
   ],
   "rules": [
@@ -83,7 +121,16 @@
       "id": "heic-not-on-pi", "level": "warning",
       "if": { "field": "Photos.extensions", "contains_any": ["heic", "heif", "hif"] },
       "fields": ["Photos.extensions"],
-      "message": "HEIC/HEIF photos are shown only by Live Photo Show Basic on Windows or Android (add them there too, in [Source] extensions); the Raspberry Pi shows JPEG only."
+      "message": "HEIC/HEIF photos are shown only by Live Photo Show Basic on Windows or Android (add them there too, in [Source] extensions); the Raspberry Pi shows JPEG only.",
+      "form_message": "HEIC/HEIF photos are shown only by Live Photo Show Basic on Windows or Android (add them there too); the Raspberry Pi shows JPEG only."
+    },
+    {
+      "id": "web-needs-password", "level": "error",
+      "if": { "field": "Web.enabled", "is": "true" },
+      "then": { "field": "Web.password", "not_empty": true },
+      "fields": ["Web.enabled", "Web.password"],
+      "message": "is empty: the settings page on the network needs a password (or set [Web] enabled = false).",
+      "form_message": "The page on the network needs a password: write one of at least 4 characters, or turn off \"Allow from the network\"."
     }
   ]
 }

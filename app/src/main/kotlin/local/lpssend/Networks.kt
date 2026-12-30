@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import java.io.IOException
 import java.net.Inet4Address
 import java.net.NetworkInterface
 
@@ -93,9 +92,7 @@ object Networks {
             val name = ftp.greeting.take(40)
             ftp.login(cfg.user, cfg.password)?.let { TestResult("login refused (user or password)", name) } ?: TestResult(null, name)
         }
-    } catch (e: IOException) {
-        TestResult((e.message ?: e.toString()).trimEnd('.', ' '))
     } catch (e: Exception) {
-        TestResult(e.toString())
+        TestResult(Connect.problemText(e, cfg.timeoutSeconds))
     }
 }

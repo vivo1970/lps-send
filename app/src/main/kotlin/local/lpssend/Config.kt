@@ -20,6 +20,14 @@ class Config {
     var extensions: List<String> = listOf("jpg", "jpeg")
     var sendNewestAtStart = false
 
+    // [Device]
+    var deviceName = ""                     // "" = the phone model
+
+    // [Web]: the settings page from a PC on the network (inside the app it always works)
+    var webEnabled = false
+    var webPort = 8080
+    var webPassword = ""
+
     /** MediaStore RELATIVE_PATH value with trailing slash, e.g. "DCIM/Camera/". */
     val relativePath: String
         get() = location.trim().replace('\\', '/').trim('/') + "/"
@@ -31,6 +39,8 @@ class Config {
     companion object {
         const val FILE_NAME = "lps-send.ini"
         const val DEFAULT_LOCATION = "DCIM/Camera"
+        const val MAX_DEVICE_NAME = 40
+        const val MIN_WEB_PASSWORD = 4
 
         /** Parses the text; every entry added to [errors] is a blocking error, in file order (warnings are left out). */
         fun parse(text: String, errors: MutableList<String>): Config {
@@ -111,6 +121,26 @@ class Config {
             }
             c.sendNewestAtStart = bool(ini, "Photos", "send_newest_at_start", c.sendNewestAtStart, p)
 
+            ini.get("Device", "name")?.let { raw ->
+                val n = raw.trim()
+                if (n.length > MAX_DEVICE_NAME || n.any { it < ' ' || it == '\u007f' })
+                    add("Device", "name", "invalid", "must be at most $MAX_DEVICE_NAME characters (letters, digits, spaces and symbols).")
+                else c.deviceName = n
+            }
+            c.webEnabled = bool(ini, "Web", "enabled", c.webEnabled, p)
+            c.webPort = int(ini, "Web", "port", c.webPort, 1024, 65535, p)
+            ini.get("Web", "password")?.let { pw ->
+                when {
+                    pw.isNotEmpty() && pw.length < MIN_WEB_PASSWORD ->
+                        add("Web", "password", "short", "is too short: at least $MIN_WEB_PASSWORD characters.")
+                    pw.length > 64 -> add("Web", "password", "long", "is too long: at most 64 characters.")
+                    else -> c.webPassword = pw
+                }
+            }
+            if (c.webEnabled && c.webPassword.isEmpty() && ini.get("Web", "password").let { it == null || it.isEmpty() })
+                add("Web", "password", "web-needs-password",
+                    "is empty: the settings page on the network needs a password (or set [Web] enabled = false).")
+
             for ((line, msg) in ini.problems()) {
                 p.add(Problem(null, null, line, Problem.ERROR, if (msg.startsWith("unknown")) "unknown" else "syntax", msg))
             }
@@ -157,8 +187,8 @@ class Config {
 val DEFAULT_INI = """; Live Photo Show Send settings.
 ; Sends each new photo of the camera to the FTP server of Live Photo Show Basic (or any FTP server) as soon as it is
 ; taken. Only the newest photo is sent: photos taken while an upload is running are skipped, except the newest.
-; Edit this file with the Settings button, or on a computer over USB:
-; Android/data/com.andreavivoda.lps.send/files/lps-send.ini
+; Edit it with the Settings button (a form; "Expert mode" shows this text), from a computer on the network ([Web]),
+; or on a computer over USB: Android/data/com.andreavivoda.lps.send/files/lps-send.ini
 
 [Server]
 ; The FTP server that receives the photos, usually the built-in FTP server of Live Photo Show Basic:
@@ -186,4 +216,17 @@ location = DCIM/Camera
 extensions = jpg, jpeg
 ; false = only photos taken after Start; true = at Start, send the newest photo already in the folder.
 send_newest_at_start = false
+
+[Device]
+; The name of this phone on the settings page (useful with many phones). Empty = the phone model.
+name =
+
+[Web]
+; The settings page from a computer on the same network (for example to set up many phones from one PC).
+; Inside the app the page always works. true = also from the network, at http://<address of this phone>:<port>/
+enabled = false
+; Port of the page (1024 - 65535).
+port = 8080
+; Password of the page on the network (at least 4 characters; any user name). Needed when enabled = true.
+password =
 """

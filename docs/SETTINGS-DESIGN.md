@@ -20,7 +20,7 @@ Live Photo Show Send is the pilot.
   settings, order and defaults; each range, option, empty value and rule gives the expected problem on its own
   setting; the hints; JSON.
 
-## Step 2 - server, form and network access (next)
+## Step 2 - server, form and network access (done)
 
 | Part | Content |
 |---|---|
@@ -28,4 +28,10 @@ Live Photo Show Send is the pilot.
 | In the app | the Settings button opens the form in a WebView on `127.0.0.1` with a token made at each start |
 | From a PC | `[Web]` settings: `enabled` (default false), `port` (default 8080), `password` (needed before the page answers on the network); the main screen shows the address and a QR code of it |
 | Many phones | `[Device] name` (default: the phone model) in the title of the page; later the Devices list of Live Photo Show Basic |
-| Form page | the shared `settings.html` of Live Photo Show Basic (`shared/settings-ui/`), copied here and checked by a hash |
+| Form page | `assets/settings.html`; it becomes the shared page of Live Photo Show Basic (`shared/settings-ui/`) in step 3, and this copy is then checked by a hash |
+
+Files: `SettingsApi.kt` (the API, no Android classes), `SettingsHttp.kt` (HTTP server and who may ask, no Android
+classes), `SettingsServer.kt` (runs it in the app with the file and the assets), `SettingsActivity.kt` (the WebView),
+`res/xml/network_security_config.xml` (plain HTTP only to 127.0.0.1). Rules may carry a `form_message` for the
+form next to the `message` of the parser. Host checks: "Settings API and page server" (values, checks, saving,
+conflicts, expert mode, defaults, token, password, private addresses, cross-site POST, real sockets).

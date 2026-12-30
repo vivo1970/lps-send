@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plain HTTP only for the settings page of this app inside the phone (SettingsServer on 127.0.0.1); everything else
+     follows the default rules. The FTP upload is not HTTP and is not affected. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
+</network-security-config>
