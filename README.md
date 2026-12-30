@@ -1,5 +1,7 @@
 # Live Photo Show Send
 
+<img src="assets/LPS%20Send%20logo%20quadro%20256.png" width="96" alt="Live Photo Show Send logo">
+
 An Android app that sends each new photo of the phone's camera to
 [Live Photo Show Basic](https://github.com/vivo1970/lps-basic) as soon as it is taken: the phone becomes the camera
 of a live photo show, without cables and without an FTP app on the camera.
@@ -11,51 +13,44 @@ while the server cannot be reached, only the newest one is sent: the display alw
 
 | | |
 |---|---|
-| Release | **0.1.0** (prototype, not released yet) |
+| Name | **Live Photo Show Send** (icon: **LPS Send**) |
+| Release | **0.3.3** (same numbering as Live Photo Show Basic) |
 | Android | 10 or later |
 | Photos | JPEG. HEIC/HEIF only for Live Photo Show Basic on Windows or Android (add them to `extensions` here and there); the Raspberry Pi shows JPEG only |
 | License | MIT |
 
-## Connect in two steps: scan the QR codes
+## Documentation
 
-The start screen of Live Photo Show Basic shows coloured QR code cards: **Wi-Fi** (blue), **LPS Send** (green) and
-**Settings** (orange, the web page; not for this app). Press **Scan QR codes** and point the phone at the screen:
+- [User guide](docs/USER-GUIDE.md): install, connect with the QR codes, send, settings, troubleshooting.
+- [Privacy policy](PRIVACY.md): no account, no ads, no analytics; photos go only to your FTP server.
+- [Google Play publishing notes](docs/GOOGLE-PLAY.md): listing texts, data safety, permission declarations.
+- [Changelog](CHANGELOG.md).
 
-1. **Wi-Fi** (blue card): the phone saves and joins the Wi-Fi of Live Photo Show Basic (Android asks
-   "Save this network?"). On Android 10 the password is copied and the Wi-Fi list opens.
-2. **FTP server** (green card): address, port, user and password are written into the settings, then tested.
+## Download
 
-Each button scans for its own QR code (a scan of the other one is also kept if it is in the picture). The main
-screen fits without scrolling and shows each state with a coloured dot: on which Wi-Fi or hotspot the phone is,
-the server of the settings, the result of **Test connection** (connect and log in, with the server's name when it
-gives one; repeated by itself every 20 seconds), and the state of the sending. **Start sending** and **Send newest
-photo now** stay grey and do nothing until the server is connected. Start sending watches the camera folder and
-sends each new photo (an FTP connection is opened for each photo, not kept open).
-
-**Background sending** always shows whether the app is left out of the phone's battery saving. To go back to the
-phone's setting: tap it, open the list, choose "All apps", then this app, then "Optimize".
-
-- **Raspberry Pi:** the phone joins the Wi-Fi of the Pi (`LPS-Basic`); the server is `192.168.50.1`. That Wi-Fi has
-  no Internet: Live Photo Show Send still sends the photos there, even when the phone uses mobile data for the
-  Internet. If the phone asks, choose to stay connected to that Wi-Fi.
-- **Windows:** the computer joins this phone's hotspot (or both are on the same Wi-Fi); scan the green LPS Send QR
-  code (Windows shows no Wi-Fi card: the Wi-Fi is the phone's own hotspot).
-
-The camera is used only to read the QR codes and only after **Scan QR codes** (nothing is recorded). Without
-scanning, write the server in Settings: any FTP server works.
+- **GitHub:** `LPS-Send-0.3.3-android.apk` on the [Releases page](https://github.com/vivo1970/lps-send/releases)
+  (signed with the project key; open it on the phone and allow installing apps from that source).
+- **Google Play:** planned.
 
 ## Quick start
 
-1. Install the APK and open **LPS Send**.
-2. **Scan QR codes** on the start screen of Live Photo Show Basic (or write `[Server]` in **Settings**).
-3. **Allow sending in the background** (the button disappears when it is allowed).
-4. **Start**, and allow access to the photos (all photos) and the notification.
-5. Take a photo with the camera app: it appears on the display of Live Photo Show Basic.
+1. Start Live Photo Show Basic on the display: its start screen shows coloured QR code cards.
+2. Open **LPS Send** and, under **Scan QR codes**, press **Wi-Fi** and scan the blue card (the phone joins the Wi-Fi
+   of the display), then **LPS Send** and scan the green card (the server is set and tested). The orange
+   **Settings** card is the web page of Live Photo Show Basic, not for this app.
+3. **Test connection** turns green: *Connected to 192.168.50.1:21*.
+4. Press **Background sending** and allow it, so that sending goes on with the screen off.
+5. Press **Start sending** and allow access to **all** photos and the notification.
+6. Take a photo with the camera app: it appears on the display of Live Photo Show Basic.
+
+- **Raspberry Pi:** the phone joins the Wi-Fi of the Pi (`LPS-Basic`, no Internet); the server is `192.168.50.1`.
+  Photos are sent over that Wi-Fi even while the phone uses mobile data for the Internet.
+- **Windows:** the computer joins this phone's hotspot (or both are on the same Wi-Fi); scan only the green
+  LPS Send card (Windows shows no Wi-Fi card).
+- **Any FTP server:** write it in **Settings** (`[Server]` address, port, user, password).
 
 Many phones save HEIC (HEIF) photos. With the Raspberry Pi set the camera to JPEG (on Samsung: Camera settings,
 Picture formats, HEIF pictures off). Live Photo Show Send says so when the newest photo has a type it does not send.
-
-**Send newest photo now** sends the newest photo of the folder again: a quick test of the connection.
 
 ## Settings
 
@@ -78,12 +73,20 @@ extensions = jpg, jpeg
 send_newest_at_start = false
 ```
 
+FTP is not encrypted: use the app on your own local network, with an FTP password used nowhere else.
+
 ## Build from source
 
 - JDK 17 and the Android SDK (platform 36, build tools 36.0.0).
-- `gradlew assembleDebug`: the test build installs next to the real app as **LPS Send test**.
+- `gradlew assembleDebug`: the test build installs next to the real app as **LPS Send test**
+  (`com.andreavivoda.lps.send.test`). Every push builds it on GitHub: Actions > Android build > artifact
+  `lps-send-test-apk`.
 - `scripts/run-host-checks.ps1`: the platform-independent checks (settings, "only the newest photo", FTP upload on
   127.0.0.1, reading the connection QR codes) on the computer, without Android.
+- Release: push a tag `vX.Y.Z` (the version of `app/build.gradle.kts` and `CHANGELOG.md`). The Release workflow signs
+  the APK and the Google Play bundle (AAB) with the project key from the repository secrets `LPS_KEYSTORE_BASE64`,
+  `LPS_KEYSTORE_PASSWORD`, `LPS_KEY_ALIAS` and `LPS_KEY_PASSWORD`, and makes a draft release. Without the key
+  variables, `assembleRelease` builds an unsigned APK. The key is never stored in the repository.
 - QR code reading: [ZXing](https://github.com/zxing/zxing) core (Apache License 2.0), downloaded by Gradle.
 
 ## Development and acknowledgements
@@ -100,4 +103,3 @@ Andrea Vivoda.
 ## License
 
 Live Photo Show Send is distributed under the [MIT License](LICENSE). Copyright (c) 2026 Andrea Vivoda.
-See the [Changelog](CHANGELOG.md).

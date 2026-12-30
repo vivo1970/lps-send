@@ -1,0 +1,180 @@
+# Live Photo Show Send 0.3.3 for Android - user guide
+
+Live Photo Show Send turns an Android phone into the camera of a live photo show: each photo taken with the phone's
+camera app is sent at once, over Wi-Fi, to the display of
+[Live Photo Show Basic](https://github.com/vivo1970/lps-basic) (Raspberry Pi, Windows or Android), or to any other FTP
+server. No cables, no account, no cloud: the photos go only to the server you choose on your local network.
+
+## Contents
+
+1. [What you need](#1-what-you-need)
+2. [Install](#2-install)
+3. [Connect with the QR codes](#3-connect-with-the-qr-codes)
+4. [Send the photos](#4-send-the-photos)
+5. [The main screen](#5-the-main-screen)
+6. [Sending with the screen off (battery saving)](#6-sending-with-the-screen-off-battery-saving)
+7. [Settings](#7-settings)
+8. [Photo formats (JPEG and HEIC)](#8-photo-formats-jpeg-and-heic)
+9. [Troubleshooting](#9-troubleshooting)
+10. [Privacy](#10-privacy)
+
+## 1. What you need
+
+- An Android phone with Android 10 or later and a camera app that saves into `DCIM/Camera` (Samsung, Google Pixel and
+  most phones).
+- Live Photo Show Basic 0.3.3 or later running on the display (it shows the QR codes on its start screen), or any FTP
+  server on the same network.
+- Wi-Fi between the phone and the display:
+  - **Raspberry Pi:** the Pi has its own Wi-Fi (`LPS-Basic`, no Internet): the phone joins it.
+  - **Windows:** the computer joins the phone's hotspot, or both are on the same Wi-Fi.
+
+## 2. Install
+
+- **Google Play:** search for *Live Photo Show Send* (when published there).
+- **From GitHub:** download `LPS-Send-0.3.3-android.apk` from the
+  [Releases page](https://github.com/vivo1970/lps-send/releases), open it on the phone and allow installing apps from
+  that source when Android asks. The `.sha256` file next to it is the checksum.
+
+The icon is called **LPS Send**.
+
+## 3. Connect with the QR codes
+
+Start Live Photo Show Basic on the display. Its start screen shows coloured QR code cards:
+
+| Card | Colour | Used by Live Photo Show Send |
+|---|---|---|
+| **Wi-Fi** | blue | yes: the Wi-Fi of the display (Raspberry Pi; Android with a hotspot) |
+| **LPS Send** | green | yes: address, port, user and password of the built-in FTP server |
+| **Settings** | orange | no: the web page with the settings of Live Photo Show Basic |
+
+On the phone, open **LPS Send**. In the box **Scan QR codes**:
+
+1. Press **Wi-Fi** and point the camera at the blue card. Android asks **"Save this network?"**: choose **Save**.
+   The phone joins the Wi-Fi of the display. (Android 10: the password is copied and the Wi-Fi list opens; choose
+   the network and paste the password.)
+2. Press **LPS Send** and point the camera at the green card. The server is written into the settings and tested
+   at once.
+
+When both QR codes are in the picture, both are read in one go. The camera is asked for only when you press a scan
+button; nothing is recorded or kept.
+
+When the test succeeds, **Test connection** shows a green dot and *Connected to 192.168.50.1:21* with the name of the
+server.
+
+> **Windows:** Live Photo Show Basic on Windows shows no Wi-Fi card (the Wi-Fi is usually the phone's own hotspot).
+> Turn on the hotspot of the phone, connect the computer to it, then scan only the green LPS Send card.
+
+> **No QR code?** Press **Settings** and write the server by hand (see [Settings](#7-settings)).
+
+## 4. Send the photos
+
+1. Press **Start sending**. The first time, allow:
+   - access to the photos: choose **Allow all** (with "some photos only" the new photos cannot be seen);
+   - notifications: the notification *Sending photos to ...* shows that sending is on and has a **Stop** button.
+2. Open the camera app and take photos. Each new photo appears on the display, usually within two seconds.
+3. Press **Stop sending** (or **Stop** in the notification) at the end.
+
+Only the **newest** photo is sent. Photos taken while an upload is running, or while the server cannot be reached,
+are skipped except the newest one: the display always shows the latest shot. A failed upload is tried again every
+3 seconds as long as the photo is still the newest.
+
+**Send newest photo now** sends the newest photo of the camera folder again: a quick test without taking a photo.
+
+## 5. The main screen
+
+Each line has a coloured dot: **green** = ready / on, **yellow** = waiting, not tested yet or limited, **red** = a problem,
+**grey** = stopped.
+
+| Item | What it shows |
+|---|---|
+| **Scan QR codes**: Wi-Fi, LPS Send | the Wi-Fi or hotspot the phone is on, and the server of the settings |
+| **Test connection** | the result of connecting and logging in to the server; repeated by itself every 20 seconds |
+| **Start sending / Stop sending** | whether sending is on, and to which server and network |
+| **Send newest photo now**, **Settings** | send once; open the settings file |
+| **Background sending** | whether the app is left out of the phone's battery saving |
+| Status | the last photo sent and the number of photos sent |
+
+**Start sending** and **Send newest photo now** stay grey and do nothing until the server is connected.
+
+## 6. Sending with the screen off (battery saving)
+
+Android may stop apps in the background to save battery. For a photo show of several hours:
+
+- press **Background sending** and allow the app to run without battery limits;
+- the dot turns green: *Not limited: sending goes on with the screen off*.
+
+To go back to the phone's normal battery saving for this app: press **Background sending** again, **Open the list**,
+choose **All apps**, then **LPS Send**, then **Optimize**.
+
+Some phones have extra battery managers (for example Samsung: Settings, Battery, Background usage limits). If sending
+stops with the screen off, add LPS Send to the apps that are never put to sleep.
+
+## 7. Settings
+
+**Settings** opens `lps-send.ini`, the same style of file as Live Photo Show Basic. Each line starting with `;` explains
+the line below it. A file with errors is not saved: each error says the line and what to write. **Defaults** puts
+back the original file.
+
+```ini
+[Server]
+address = 192.168.50.1
+port = 21
+user = camera
+password = camera
+folder =
+timeout_seconds = 10
+
+[Photos]
+location = DCIM/Camera
+extensions = jpg, jpeg
+send_newest_at_start = false
+```
+
+| Setting | Meaning |
+|---|---|
+| `address`, `port` | the FTP server (Raspberry Pi: `192.168.50.1`, port `21`) |
+| `user`, `password` | as in `[FTP server]` of Live Photo Show Basic (default `camera` / `camera`) |
+| `folder` | folder on the server; empty = the folder the server opens after the login |
+| `timeout_seconds` | seconds to wait for the server before trying again (2 - 120) |
+| `location` | the folder of the camera app (`DCIM/Camera` on most phones) |
+| `extensions` | file types sent; `heic, heif` only for Live Photo Show Basic on Windows or Android |
+| `send_newest_at_start` | `true` = at Start, also send the newest photo already in the folder |
+
+The scan of the green QR code writes `address`, `port`, `user` and `password` and keeps the comments.
+
+The file can also be edited on a computer over USB:
+`Android/data/com.andreavivoda.lps.send/files/lps-send.ini`.
+
+**The FTP password is stored in plain text in this file, and FTP sends it without encryption.** Use the app on your own
+local network with a password used nowhere else.
+
+## 8. Photo formats (JPEG and HEIC)
+
+Many phones save HEIC (HEIF) photos to save space. The Raspberry Pi edition of Live Photo Show Basic shows **JPEG
+only**: set the camera to JPEG (on Samsung: Camera settings, Picture formats, HEIF pictures off). Live Photo Show Send
+tells you when the newest photo has a type it does not send.
+
+Live Photo Show Basic on Windows or Android can show HEIC too: add `heic, heif` to `extensions` both here and in
+`[Source] extensions` of Live Photo Show Basic.
+
+## 9. Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| *Not connected to ...: timeout* | The phone is not on the Wi-Fi of the display. Check the Wi-Fi line; on the Pi's Wi-Fi Android may say "no Internet": choose to stay connected. |
+| *login refused (user or password)* | Scan the green card again, or check `user` and `password` against `[FTP server]` of Live Photo Show Basic. |
+| The phone leaves the Pi's Wi-Fi | The Pi's Wi-Fi has no Internet; in the Wi-Fi settings of the phone turn off "switch to mobile data" / "auto reconnect to better networks" for it. Photos are sent over that Wi-Fi even while mobile data is used for the Internet. |
+| Nothing is sent | Is **Start sending** green? Is access to **all** photos allowed? Does the camera save into `DCIM/Camera`? Is the photo HEIC? |
+| Sending stops with the screen off | See [Battery saving](#6-sending-with-the-screen-off-battery-saving). |
+| *The camera is busy* | Close the camera app and scan again. |
+| The orange card was scanned | That is the web page of Live Photo Show Basic: scan the blue and green cards. |
+
+## 10. Privacy
+
+Live Photo Show Send has no account, no advertising and no analytics. It sends the photos only to the FTP server
+written in its settings, normally on your local network, and nothing to the developer or to third parties. The
+camera is used only to read the QR codes. See the full [privacy policy](../PRIVACY.md).
+
+---
+
+Live Photo Show Send - Copyright (c) 2026 Andrea Vivoda - MIT License - <https://www.andreavivoda.com/>

@@ -13,7 +13,7 @@ android {
         minSdk = 29
         targetSdk = 36
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "0.3.3"
     }
 
     // Release signing: the key never lives in the repository. It is read from environment variables

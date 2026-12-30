@@ -1,6 +1,6 @@
 # Builds the test version of Live Photo Show Send ("LPS Send test", signed with the debug key) on every push, so that
 # it can be installed on a phone for tests: Actions > the run > Artifacts > lps-send-test-apk.
-# Releases (signed with the project key) come later; the key is never stored in the repository.
+# Releases signed with the project key: release.yml (on a v* tag); the key is never stored in the repository.
 
 name: Android build
 

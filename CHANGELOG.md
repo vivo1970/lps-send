@@ -4,9 +4,14 @@ All notable changes to Live Photo Show Send are listed here.
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-30
+
+First release. The version follows the numbering of Live Photo Show Basic (0.3.3 adds the QR code cards that this
+app scans).
+
 ### Added
 
-- First prototype (0.1.0): sends the newest photo of `DCIM/Camera` to an FTP server (Live Photo Show Basic) as soon
+- Sends the newest photo of `DCIM/Camera` to an FTP server (Live Photo Show Basic) as soon
   as it is taken; only the newest photo when several are waiting.
 - Foreground service with a notification (Stop button), woken by the media library and every 5 seconds as a
   safety net; failed uploads tried again every 3 seconds while the photo is still the newest.
@@ -22,10 +27,13 @@ All notable changes to Live Photo Show Send are listed here.
   Live Photo Show Basic, also both in one frame. The Wi-Fi is saved with the Android dialog (Android 11+; Android
   10: password copied, Wi-Fi list); the server is written into `lps-send.ini` keeping its comments, choosing the
   address on a network of the phone, and tested. **Test connection**: connect and log in as the sending does.
-
 - One-screen layout: the QR scan box (Wi-Fi, LPS Send), Test connection, Start/Stop sending, Send newest photo now
   and Settings side by side, and Background sending, each with a coloured state dot; the buttons that need the
-  server stay grey until the test succeeds. The server's welcome text is shown as its name.
+  server stay grey until the test succeeds. The server's welcome text is shown as its name; the test repeats
+  every 20 seconds.
+- Documentation: user guide (`docs/USER-GUIDE.md`), privacy policy (`PRIVACY.md`), Google Play publishing notes
+  (`docs/GOOGLE-PLAY.md`).
+- Release workflow: APK and Google Play bundle (AAB) signed with the project key, draft GitHub release.
 
 ### Tested
 

@@ -1,0 +1,111 @@
+# Builds Live Photo Show Send signed with the project key and attaches the APK to a DRAFT GitHub Release; the AAB for
+# Google Play is kept as the artifact "lps-send-play-bundle" of the run. The draft is visible only to the repository
+# owner; publishing it is a manual step (Releases page > Edit > Publish release, or: gh release edit vX.Y.Z --draft=false).
+#
+# Start it by pushing a tag (git tag v0.3.3 && git push origin v0.3.3)
+# or by hand: Actions > Release > Run workflow (version without "v", e.g. 0.3.3).
+#
+# Signing uses the repository secrets LPS_KEYSTORE_BASE64, LPS_KEYSTORE_PASSWORD, LPS_KEY_ALIAS and LPS_KEY_PASSWORD.
+# The key itself is never stored in the repository.
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version without "v" (e.g. 0.3.3)'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}-${{ inputs.version }}
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Determine version
+        id: v
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then v="${GITHUB_REF_NAME#v}"; else v="${INPUT_VERSION#v}"; fi
+          if ! echo "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then echo "::error::'$v' is not a version like 0.3.3"; exit 1; fi
+          grep -q "versionName = \"$v\"" app/build.gradle.kts || { echo "::error::app/build.gradle.kts versionName is not $v"; exit 1; }
+          grep -q "^## \[$v\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section [$v]"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "tag=v$v" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build the signed APK and AAB
+        env:
+          LPS_KEYSTORE_BASE64: ${{ secrets.LPS_KEYSTORE_BASE64 }}
+          LPS_KEYSTORE_PASSWORD: ${{ secrets.LPS_KEYSTORE_PASSWORD }}
+          LPS_KEY_ALIAS: ${{ secrets.LPS_KEY_ALIAS }}
+          LPS_KEY_PASSWORD: ${{ secrets.LPS_KEY_PASSWORD }}
+        run: |
+          if [ -z "$LPS_KEYSTORE_BASE64" ]; then echo "::error::signing secrets are missing"; exit 1; fi
+          chmod +x gradlew
+          export LPS_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          echo "$LPS_KEYSTORE_BASE64" | base64 -d > "$LPS_KEYSTORE_FILE"
+          ./gradlew --no-daemon assembleRelease bundleRelease
+          rm -f "$LPS_KEYSTORE_FILE"
+
+      - name: Verify the signature
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          "$apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | tee signer.txt
+          grep -q "CN=Andrea Vivoda" signer.txt || { echo "::error::APK is not signed with the release key"; exit 1; }
+          jarsigner -verify app/build/outputs/bundle/release/app-release.aab | tee aab.txt
+          grep -q "jar verified" aab.txt || { echo "::error::AAB is not signed"; exit 1; }
+
+      - name: Keep the AAB for Google Play
+        uses: actions/upload-artifact@v4
+        with:
+          name: lps-send-play-bundle
+          path: app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+
+      - name: Create the draft release and upload the APK
+        env:
+          V: ${{ steps.v.outputs.version }}
+          TAG: ${{ steps.v.outputs.tag }}
+        run: |
+          f="LPS-Send-$V-android.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$f"
+          sha256sum "$f" > "$f.sha256"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            # Release notes = the section of CHANGELOG.md for this version
+            awk -v v="$V" '
+              $0 ~ "^## \\[" v "\\]" { on = 1; next }
+              on && /^## \[/ { exit }
+              on { print }
+            ' CHANGELOG.md > notes.md
+            {
+              echo
+              echo "### Files"
+              echo
+              echo "- \`LPS-Send-$V-android.apk\`: Android 10 or later (install from the file; allow installing unknown apps). See docs/USER-GUIDE.md."
+              echo "- \`.sha256\`: checksum."
+            } >> notes.md
+            prerelease=""
+            case "$V" in 0.*) prerelease="--prerelease";; esac
+            gh release create "$TAG" --draft $prerelease --target "$GITHUB_SHA" \
+              --title "Live Photo Show Send $V" --notes-file notes.md
+          fi
+          gh release upload "$TAG" "$f" "$f.sha256" --clobber
