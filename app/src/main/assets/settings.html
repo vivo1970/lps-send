@@ -887,7 +887,7 @@ async function battery() {
   el2.className = b.low ? "low" : "";
   if (b.low && !batteryWarned && overlay.classList.contains("hidden")) {
     batteryWarned = true;
-    dialog("Low battery on " + device(), [b.state, "The warning starts at " + b.page_warning + "% (Battery of this phone, near the end of this page)" +
+    dialog("Low battery on " + device(), [b.state, "The warning starts at " + b.page_warning + "% (the Battery settings, near the end of this page)" +
       (b.screen_warning > 0 ? "; at " + b.screen_warning + "% the screen shows it too." : ".")].concat(b.advice || []), [], true);
   }
   if (!b.low) batteryWarned = false;
