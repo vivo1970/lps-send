@@ -468,9 +468,10 @@ fun apiChecks(root: String) {
         check(call2("GET", "/api/devices").first == 404, "no devices list without Discovery")
         val api3 = SettingsApi(schemaJson, store, info = { mapOf("device_name" to "A") }, onSaved = { _, _ -> },
             devices = { listOf(mapOf("device_name" to "Stage left")) })
-        check((Json.parse(api3.handle("GET", "/api/info", "").body) as Map<*, *>)["features"] == listOf("devices") &&
+        check((Json.parse(api3.handle("GET", "/api/info", "").body) as Map<*, *>)["features"] == listOf("devices", "copy") &&
             api3.handle("GET", "/api/devices", "").body == "{\"devices\":[{\"device_name\":\"Stage left\"}]}", "devices list")
     } finally { dir.deleteRecursively() }
+    copyChecks(schemaJson)
 
     // who may ask
     val page = "<html>form</html>".toByteArray()
@@ -578,4 +579,49 @@ fun discoveryChecks() {
     val pa = a.start(0)
     val found = try { Discovery.find(listOf(java.net.InetSocketAddress("127.0.0.1", pa)), 500, 8080) } finally { a.stop() }
     check(found.size == 1 && found[0]["device_name"] == "Galaxy A50" && found[0]["self"] == true, "found on this computer: $found")
+}
+
+
+/** Copy the settings to other phones (POST /api/copy): two phones with fake files and a fake network. */
+private fun copyChecks(schemaJson: String) {
+    class Phone(name: String, val password: String, val product: String = "lps-send") {
+        var file = Connect.setValue(Connect.setValue(DEFAULT_INI, "Device", "name", name), "Web", "password", password)
+        val api = SettingsApi(schemaJson, object : SettingsApi.Store {
+            override fun read() = file
+            override fun write(text: String) { file = text }
+        }, info = { mapOf("product" to product, "name" to "Live Photo Show Send", "platform" to "android", "device_name" to name) },
+            onSaved = { _, _ -> }, devices = { emptyList() })
+    }
+    val a = Phone("Camera 1", "pass-a")
+    val b = Phone("Camera 2", "pass-b")
+    val basic = Phone("Screen", "pass-c", "lps-basic")
+    val net = SettingsCopy.Call { base, method, path, password, body ->
+        val p = when (base) { "http://192.168.50.2:8080" -> b; "http://192.168.50.3:8080" -> basic; else -> null }
+        if (p == null) 0 to emptyMap<String, Any?>()
+        else if (password != p.password) 401 to emptyMap<String, Any?>()
+        else p.api.handle(method, path, if (body == null) "" else Json.write(body)).let { it.code to (Json.parse(it.body) as Map<*, *>) }
+    }
+    a.api.copyCall = net
+    fun copy(body: Any?): Pair<Int, Map<*, *>> = a.api.handle("POST", "/api/copy", if (body is String) body else Json.write(body)).let {
+        it.code to (Json.parse(it.body) as Map<*, *>)
+    }
+    fun statuses(r: Pair<Int, Map<*, *>>) = (r.second["results"] as List<*>).map { (it as Map<*, *>)["status"] }
+    val values = mapOf("Server.port" to "2121", "Photos.location" to "DCIM/Other")
+    val r1 = copy(mapOf("targets" to listOf("http://192.168.50.2:8080/"), "password" to "pass-b", "values" to values))
+    check(r1.first == 200 && statuses(r1) == listOf("copied") && b.file.contains("port = 2121") && b.file.contains("location = DCIM/Other") &&
+        b.file.contains("name = Camera 2") && b.file.contains("password = pass-b"), "copy: copied, its name and password kept: ${r1.second}")
+    check(statuses(copy(mapOf("targets" to listOf("http://192.168.50.2:8080/"), "password" to "pass-b", "values" to values))) == listOf("same"), "copy: the same")
+    check(statuses(copy(mapOf("targets" to listOf("http://192.168.50.2:8080/"), "values" to values))) == listOf("password"), "copy: wrong password")
+    val before = b.file
+    check(statuses(copy(mapOf("targets" to listOf("http://192.168.50.2:8080/"), "password" to "pass-b", "values" to mapOf("Server.port" to "0")))) == listOf("errors") &&
+        b.file == before, "copy: the other phone checks the settings")
+    check(statuses(copy(mapOf("targets" to listOf("http://192.168.50.3:8080/", "http://192.168.50.4:8080/", "http://8.8.8.8:8080/"), "password" to "pass-c",
+        "values" to values))) == listOf("other", "unreachable", "invalid") && !basic.file.contains("DCIM/Other"), "copy: not to Basic, nobody, not local")
+    check(copy(mapOf("targets" to "x", "values" to values)).first == 400 && copy(mapOf("targets" to listOf("http://192.168.50.2:8080/"))).first == 400 &&
+        copy("nope").first == 400, "copy: bad requests")
+    val noDevices = SettingsApi(schemaJson, object : SettingsApi.Store {
+        override fun read() = DEFAULT_INI
+        override fun write(text: String) {}
+    }, info = { emptyMap() }, onSaved = { _, _ -> })
+    check(noDevices.handle("POST", "/api/copy", "{}").code == 404, "copy: not without the devices list")
 }

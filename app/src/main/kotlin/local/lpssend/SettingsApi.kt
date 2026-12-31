@@ -35,10 +35,13 @@ class SettingsApi(
     val schema: Schema = Schema.load(schemaJson)
     private val lock = Any()
 
+    /** How /api/copy reaches the other phones (the host checks give a fake one). */
+    var copyCall: SettingsCopy.Call = SettingsCopy.http
+
     fun handle(method: String, path: String, body: String): Response = try {
         when ("$method $path") {
             "GET /api/info" -> ok(info() + mapOf("features" to
-                (if (exportFolder != null) listOf("export", "import") else emptyList()) + (if (devices != null) listOf("devices") else emptyList())))
+                (if (exportFolder != null) listOf("export", "import") else emptyList()) + (if (devices != null) listOf("devices", "copy") else emptyList())))
             "GET /api/devices" -> ok(mapOf("devices" to (devices ?: throw NotFound()).invoke()))
             "GET /api/schema" -> Response(200, schemaJson)
             "GET /api/values" -> current().let { (text, rev) -> ok(valuesOf(text, rev)) }
@@ -48,6 +51,11 @@ class SettingsApi(
             "POST /api/save" -> save(obj(body))
             "POST /api/check" -> ok(report(Config.check(text(obj(body))).second))
             "POST /api/save-text" -> saveText(obj(body))
+            "POST /api/copy" -> {
+                // Copy the settings to other phones: this phone sends them to the page of each one
+                if (devices == null) throw NotFound()
+                ok(SettingsCopy.copyAll(obj(body), "lps-send", "android", copyCall) ?: throw BadRequest("bad request"))
+            }
             "GET /api/download" -> current().let { (text, _) ->
                 Response(200, text, "application/octet-stream",
                     mapOf("Content-Disposition" to "attachment; filename=\"${exportFileName(deviceName(), Date())}\""))

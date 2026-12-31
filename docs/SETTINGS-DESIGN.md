@@ -57,3 +57,7 @@ conflicts, expert mode, defaults, token, password, private addresses, cross-site
   the default), with a Wi-Fi multicast lock (permission `CHANGE_WIFI_MULTICAST_STATE`) so that the broadcasts
   arrive also with the screen off; `/api/devices` lists the programs found (`features: devices`).
 - Host checks: the same reply bytes, private addresses only, a real search on 127.0.0.1.
+- **Copy the settings to other phones** (`POST /api/copy`, `features: copy`, with the Devices list): `SettingsCopy.kt`
+  is the same file as in Live Photo Show Basic (the protocol is in its docs/SETTINGS-DESIGN.md, section 8), only to
+  other phones with Live Photo Show Send. Not copied (`"copy": false` in the schema): `[Device] name` and the whole
+  `[Web]` section (the page password only when the user ticks it).

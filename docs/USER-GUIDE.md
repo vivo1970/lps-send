@@ -130,6 +130,11 @@ password with "Show") and examples. The less common settings are under **More se
   Live Photo Show Basic on a Raspberry Pi, Windows PC or phone), each with a link to its settings page. A device is
   listed while its page is on the network ("Allow from the network", on from the start); this phone answers too while
   its page is. UDP port 48080, local network only.
+- **Copy the settings to these devices** (in the Devices list, when it finds other phones with Live Photo Show Send):
+  sends the saved settings of this phone to the ones you tick, with their page password (one for all; empty =
+  livephotoshow). Each phone checks them and saves them only without errors; the list says for each one whether they
+  were copied, already the same, refused (with the reason) or not reached. Not copied: the phone name and the
+  settings of this page (the page password only if you tick "Also give them the page password").
 
 | Section | Setting | Meaning |
 |---|---|---|

@@ -97,6 +97,11 @@
   #overlay .choices { display: flex; flex-direction: column; gap: 8px; }
   #overlay .choices button { padding: 10px; font-size: 15px; text-align: left; }
   #overlay p.device { padding: 8px 10px; border: 1px solid var(--line, #ddd); border-radius: 8px; overflow-wrap: anywhere; }
+  #overlay label.target { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; margin: 6px 0; border: 1px solid #ddd; border-radius: 8px; overflow-wrap: anywhere; }
+  #overlay label.target input { margin-top: 3px; flex: none; }
+  #overlay .box input[type=password], #overlay .box input[type=text] { width: 100%; font: inherit; padding: 8px; border: 1px solid #bbb; border-radius: 6px; }
+  #overlay p.result { padding: 6px 10px; border-radius: 6px; background: #eef4fb; }
+  #overlay p.result.ok { background: #e8f5e9; } #overlay p.result.bad { background: #fdecea; color: var(--red); }
   @media (max-width: 600px) {
     body { font-size: 15px; }
     header { padding: 8px 12px; gap: 8px; } header img { height: 32px; } header h1 { font-size: 19px; } header .sub { font-size: 13px; }
@@ -746,12 +751,65 @@ $("devices").onclick = async () => {
     box.append(el("p", { class: "device" }, el("b", {}, d.device_name || d.address), d.self ? " (this device)" : "", el("br"),
       what, el("br"), d.self ? d.url : el("a", { href: d.url, target: "_blank", rel: "noopener" }, d.url)));
   }
-  box.append(el("p", {}, "A device is listed while its settings page is open to the network (in the Android apps: " +
-    "after a page password is set). Each page asks for its own password."));
+  box.append(el("p", {}, "A device is listed while its settings page is open to the network (on from the start). " +
+    "Each page asks for its own password."));
+  const same = list.filter(d => !d.self && d.product === info.product && d.platform === info.platform);
   const c = el("div", { class: "choices" });
-  c.append(el("button", { class: "main", onclick: () => $("devices").click() }, "Search again"), el("button", { onclick: closeDialog }, "Close"));
+  if (has("copy") && same.length) c.append(el("button", { class: "main", onclick: () => copyDialog(same) }, "Copy the settings to these devices..."));
+  c.append(el("button", { class: same.length && has("copy") ? "" : "main", onclick: () => $("devices").click() }, "Search again"), el("button", { onclick: closeDialog }, "Close"));
   box.append(c);
 };
+
+// Copy: the saved settings of this device to other devices of the same kind (POST /api/copy: this device sends them,
+// each one checks and saves them itself). What belongs to each device ("copy": false in the schema) stays.
+const PLATFORM = { pi: "Raspberry Pi", linux: "Linux", windows: "Windows", android: "Android" };
+function copyValues(withPassword) {
+  const v = {};
+  for (const sec of schema.sections) for (const x of sec.settings) {
+    const id = withId(sec, x).id;
+    if ((sec.copy !== false && x.copy !== false) || (withPassword && id === "Web.password")) if (id in loaded) v[id] = loaded[id];
+  }
+  return v;
+}
+function copyDialog(targets) {
+  box.innerHTML = ""; box.className = "box";
+  box.append(el("h3", {}, "Copy the settings of " + device()));
+  box.append(el("p", {}, "The saved settings of " + device() + " go to the devices you choose: only " + info.name + " on " +
+    (PLATFORM[info.platform] || info.platform) + ", like this one. Each device checks them and saves them only without errors, then starts again with them."));
+  box.append(el("p", {}, info.product === "lps-send" ?
+    "Not copied, because each phone has its own: its name and this page (on or off, port, password)." :
+    "Not copied, because each device has its own: its name, where its photos come from, its network, its screen or window, and this page (on or off, port, password)."));
+  if (dirty() || (expert && $("text").value !== savedText)) box.append(el("p", { class: "result bad" }, "Your changes are not saved yet: they are not copied. Save first to copy them."));
+  const checks = targets.map(d => {
+    const cb = el("input", { type: "checkbox" }); cb.checked = true; cb.dataset.url = d.url;
+    box.append(el("label", { class: "target" }, cb, el("span", {}, el("b", {}, d.device_name || d.address), " - " + (d.name || d.product) + (d.version ? " " + d.version : ""), el("br"), d.url)));
+    return cb;
+  });
+  const pw = el("input", { type: "password", autocomplete: "off", placeholder: "empty = livephotoshow" });
+  box.append(el("p", {}, "Page password of those devices (the same for all of them):"), pw);
+  const give = el("input", { type: "checkbox" });
+  box.append(el("label", { class: "target" }, give, el("span", {}, "Also give them the page password of " + device() + " (from then on their pages ask for it).")));
+  const out = el("div", {});
+  box.append(out);
+  const c = el("div", { class: "choices" });
+  const go = el("button", { class: "main" }, "Copy");
+  go.onclick = async () => {
+    const urls = checks.filter(cb => cb.checked).map(cb => cb.dataset.url);
+    if (!urls.length) { out.replaceChildren(el("p", { class: "result bad" }, "Choose at least one device.")); return; }
+    go.disabled = true;
+    out.replaceChildren(el("p", { class: "result" }, "Copying to " + urls.length + " device" + (urls.length === 1 ? "" : "s") + "..."));
+    let r;
+    try { r = await api("POST", "/api/copy", { targets: urls, password: pw.value, values: copyValues(give.checked) }); } catch (e) { r = { status: 0, data: { error: String(e) } }; }
+    go.disabled = false;
+    if (r.status !== 200) { out.replaceChildren(el("p", { class: "result bad" }, "Not copied: " + ((r.data && r.data.error) || ("error " + r.status)))); return; }
+    const hint = { password: " Write their page password above and copy again.", errors: "", other: "", unreachable: " Is it still on the network?", invalid: "" };
+    out.replaceChildren(...r.data.results.map(x => el("p", { class: "result " + (x.status === "copied" || x.status === "same" ? "ok" : "bad") },
+      el("b", {}, x.device_name || x.url), ": " + x.message + "." + (hint[x.status] || ""))));
+  };
+  c.append(go, el("button", { onclick: closeDialog }, "Close"));
+  box.append(c);
+  overlay.classList.remove("hidden");
+}
 
 // Export: the saved settings file, to this phone or computer (a name with the date and time is suggested), or as a
 // copy on the device
