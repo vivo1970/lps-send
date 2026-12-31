@@ -1,18 +1,31 @@
 <!DOCTYPE html>
-<!-- The settings form of Live Photo Show (docs/SETTINGS-DESIGN.md of Live Photo Show Basic): built from /api/schema,
-     checked by the program (/api/validate), never saved with an error. Expert mode: the whole settings file. -->
+<!-- The settings form of Live Photo Show (docs/SETTINGS-DESIGN.md): built from /api/schema, checked by the program
+     (/api/validate), never saved with an error. Expert mode: the whole settings file, checked the same way.
+     One page for Live Photo Show Basic (Raspberry Pi / Linux, Windows) and Live Photo Show Send (its own copy):
+     the extras (logo, free space, Export / Import, Delete photos) appear when /api/info lists them. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Settings</title>
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="/icon-180.png">
 <style>
   :root { --orange: #f2994a; --red: #c62828; --yellow: #8a6d00; --green: #1e8449; --line: #ddd; --muted: #666; }
   * { box-sizing: border-box; }
   body { margin: 0; font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #222; background: #f6f6f6; }
-  header { background: var(--orange); color: #fff; padding: 12px 16px; position: sticky; top: 0; z-index: 2; }
+  header { background: var(--orange); color: #fff; padding: 10px 16px; position: sticky; top: 0; z-index: 2;
+           display: flex; align-items: center; gap: 12px; }
+  header img { height: 40px; width: auto; flex: none; background: #fff; border-radius: 6px; padding: 2px; }
+  header .t { flex: 1; min-width: 0; }
   header h1 { margin: 0; font-size: 20px; }
   header .sub { font-size: 14px; opacity: .95; }
+  header a { color: #fff; font-size: 13px; flex: none; align-self: flex-start; }
+  #tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 760px; margin: 10px auto 0; padding: 0 12px; }
+  #space { flex: 1 1 240px; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+  #space.low { color: var(--red); font-weight: 600; }
+  #tools button { padding: 6px 12px; font-size: 14px; }
+  button.danger { color: var(--red); border-color: var(--red); }
   main { max-width: 760px; margin: 0 auto; padding: 12px 12px 120px; }
   .card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 12px 0; }
   .card h2 { margin: 0 0 4px; font-size: 18px; }
@@ -20,9 +33,31 @@
   .field { padding: 10px 0; border-top: 1px solid #eee; }
   .field:first-of-type { border-top: 0; }
   .field label.name { font-weight: 600; display: block; }
+  .field .help, .card > .help { white-space: pre-line; overflow-wrap: anywhere; }   /* long paths and addresses */
   .field .help { color: var(--muted); font-size: 14px; margin: 2px 0 6px; }
-  .field input[type=text], .field input[type=password], .field input[type=number], .field select {
-    width: 100%; font: inherit; padding: 8px; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+  .field .help:empty { display: none; }
+  .field label.part { display: block; font-size: 14px; font-weight: 600; margin: 8px 0 2px; }
+  .field label.part:first-child { margin-top: 0; }
+  .radios { display: flex; flex-direction: column; gap: 6px; }
+  .radios label { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; cursor: pointer; }
+  .radios label:has(input:checked) { border-color: var(--green); background: #eef7f0; }
+  .radios input { width: 20px; height: 20px; margin: 0; flex: none; }
+  .slider { display: flex; align-items: center; gap: 10px; }
+  .slider input[type=range] { flex: 1; min-width: 0; accent-color: var(--green); height: 28px; }
+  .slider input[type=text] { width: 96px !important; flex: none; text-align: right; }
+  .slider .u { font-size: 13px; color: var(--muted); flex: none; min-width: 28px; }
+  .cp { display: grid; grid-template-columns: 1fr 56px; gap: 8px; margin-top: 8px; max-width: 420px; }
+  .cp-sv { position: relative; height: 150px; border-radius: 6px; touch-action: none; cursor: crosshair;
+           background-image: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent); }
+  .cp-hue { position: relative; grid-column: 1; height: 26px; border-radius: 6px; touch-action: none; cursor: pointer;
+            background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+  .cp-dot { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 2px solid #fff; border-radius: 50%;
+            box-shadow: 0 0 0 1px #000, 0 1px 4px #0008; pointer-events: none; }
+  .cp-knob { position: absolute; top: -3px; bottom: -3px; width: 10px; margin-left: -5px; border: 2px solid #fff; border-radius: 4px;
+             box-shadow: 0 0 0 1px #000; pointer-events: none; }
+  .cp-swatch { grid-row: 1 / span 2; grid-column: 2; border: 1px solid #bbb; border-radius: 6px; }
+  .field input[type=text], .field input[type=password], .field select {
+    width: 100%; font: inherit; padding: 8px; border: 1px solid #bbb; border-radius: 6px; background: #fff; color: #222; }
   .field.off { opacity: .5; }
   .field .why { font-size: 13px; color: var(--muted); font-style: italic; }
   .field.err input, .field.err select { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
@@ -30,37 +65,66 @@
   .msg.error { background: #fdecea; color: var(--red); }
   .msg.warning { background: #fff8e1; color: var(--yellow); }
   .msg .hint { display: block; color: #333; margin-top: 2px; }
+  .card .notes .msg { white-space: pre-line; margin: 0 0 8px; }
+  .msg.info { background: #eef4fb; color: #1d4f80; }
+  .adapters { font-size: 13px; color: #444; margin: 0 0 8px; padding: 6px 8px; background: #f3f3f3; border-radius: 6px; }
+  .adapters ul { margin: 2px 0 4px; padding-left: 18px; }
+  .adapters button { padding: 4px 10px; font-size: 13px; margin-top: 2px; }
   .switch { display: flex; align-items: center; gap: 8px; }
   .switch input { width: 22px; height: 22px; }
   .choices label { display: inline-flex; align-items: center; gap: 4px; margin-right: 14px; }
-  .pw { display: flex; gap: 6px; } .pw input { flex: 1; }
+  .pw, .color { display: flex; gap: 6px; } .pw input, .color input[type=text] { flex: 1; }
   details > summary { cursor: pointer; color: #333; font-weight: 600; padding: 8px 0; }
   #problems a { color: inherit; }
   #problems ul { margin: 4px 0 0; padding-left: 20px; }
   .bar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid var(--line); padding: 10px 12px;
     display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; z-index: 2; }
-  button { font: inherit; padding: 10px 16px; border-radius: 6px; border: 1px solid #999; background: #fff; cursor: pointer; }
+  button { font: inherit; padding: 10px 16px; border-radius: 6px; border: 1px solid #999; background: #fff; color: #222; cursor: pointer; }
   button.main { background: var(--green); color: #fff; border-color: var(--green); font-weight: 600; }
   button:disabled { opacity: .45; cursor: default; }
   #state { width: 100%; text-align: center; font-size: 14px; color: var(--muted); }
-  textarea { width: 100%; min-height: 60vh; font: 13px/1.35 ui-monospace, Consolas, monospace; padding: 8px; border: 1px solid #bbb; border-radius: 6px; }
+  @media (min-width: 601px) { #restart { position: absolute; right: 12px; bottom: 10px; } }
+  textarea { width: 100%; min-height: 60vh; font: 13px/1.35 ui-monospace, Consolas, monospace; padding: 8px; border: 1px solid #bbb;
+             border-radius: 6px; white-space: pre; overflow: auto; }
   .hidden { display: none !important; }
+  #overlay { position: fixed; inset: 0; background: #0009; display: flex; align-items: center; justify-content: center; padding: 12px; z-index: 10; }
+  #overlay .box { background: #fff; border-radius: 10px; padding: 14px 16px; width: 100%; max-width: 460px; max-height: 90%; overflow: auto; box-shadow: 0 4px 24px #0008; }
+  #overlay .box.alarm { border: 3px solid var(--red); }
+  #overlay h3 { margin: 0 0 8px; font-size: 17px; }
+  #overlay .alarm h3 { color: var(--red); }
+  #overlay p { margin: 0 0 12px; font-size: 14px; line-height: 1.4; }
+  #overlay .choices { display: flex; flex-direction: column; gap: 8px; }
+  #overlay .choices button { padding: 10px; font-size: 15px; text-align: left; }
+  #overlay p.device { padding: 8px 10px; border: 1px solid var(--line, #ddd); border-radius: 8px; overflow-wrap: anywhere; }
   @media (max-width: 600px) {
     body { font-size: 15px; }
-    header { padding: 8px 12px; } header h1 { font-size: 17px; } header .sub { font-size: 13px; }
+    header { padding: 8px 12px; gap: 8px; } header img { height: 32px; } header h1 { font-size: 17px; } header .sub { font-size: 13px; }
+    header a { font-size: 11px; }
+    #tools { padding: 0 8px; margin-top: 6px; } #space { font-size: 13px; }
     main { padding: 6px 8px 110px; }
     .card { padding: 8px 10px; margin: 8px 0; }
     .card h2 { font-size: 16px; }
     .field { padding: 8px 0; }
     .field .help, .card > .help { font-size: 13px; }
-    .bar { padding: 6px; gap: 6px; flex-wrap: nowrap; display: grid; grid-template-columns: 2fr 2fr 2fr 2fr; }
+    .bar { padding: 6px; gap: 6px; flex-wrap: nowrap; display: grid; grid-template-columns: repeat(var(--buttons, 4), 1fr); }
     #state { grid-column: 1 / -1; font-size: 13px; }
     button { padding: 8px 4px; font-size: 14px; }
+  }
+  @media (max-width: 480px) {     /* a phone: the title on one line, the contact address below it */
+    header { flex-wrap: wrap; row-gap: 0; } header h1 { font-size: 16px; }
+    header a { order: 3; flex-basis: 100%; text-align: right; }
   }
 </style>
 </head>
 <body>
-<header><h1 id="title">Settings</h1><div class="sub" id="subtitle"></div></header>
+<header><img id="logo" class="hidden" alt=""><div class="t"><h1 id="title">Settings</h1><div class="sub" id="subtitle"></div></div><a id="contact" class="hidden" target="_blank" rel="noopener"></a></header>
+<div id="tools" class="hidden">
+  <span id="space" class="hidden" title="Free space where the photos are stored">Free space: ...</span>
+  <button id="export" class="hidden">Export</button>
+  <button id="import" class="hidden">Import</button>
+  <button id="delete" class="hidden danger">Delete photos</button>
+  <button id="devices" class="hidden" title="The other Live Photo Show programs on the network">Devices</button>
+</div>
 <main>
   <div id="problems" class="card hidden"></div>
   <div id="form"></div>
@@ -78,11 +142,14 @@
   <button id="undo" disabled>Undo</button>
   <button id="defaults">Defaults</button>
   <button id="mode">Expert mode</button>
+  <button id="restart" class="hidden" title="Start the program again with the saved settings">Restart</button>
 </div>
+<div id="overlay" class="hidden"><div class="box" role="dialog" aria-modal="true"></div></div>
+<input type="file" id="file" accept=".ini,.txt,text/plain,application/octet-stream" class="hidden">
 <script>
 "use strict";
 const token = new URLSearchParams(location.hash.slice(1)).get("token") || "";
-let schema = null, info = {}, loaded = {}, values = {}, revision = "", expert = false, textRevision = "";
+let schema = null, info = {}, loaded = {}, values = {}, revision = "", expert = false, textRevision = "", savedText = "";
 let checkTimer = 0, checkSeq = 0, lastReport = { errors: [], warnings: [] };
 const $ = id => document.getElementById(id);
 const el = (tag, attrs, ...kids) => {
@@ -93,10 +160,15 @@ const el = (tag, attrs, ...kids) => {
   for (const k of kids) if (k !== null && k !== undefined) e.append(k);
   return e;
 };
+const has = f => (info.features || []).includes(f);
+// explanations: every sentence on its own line (a full stop followed by a space and a capital, a digit or a bracket)
+const lines = t => String(t || "").replace(/\.[ \t]+(?=[A-Z0-9("])/g, ".\n");
 
 async function api(method, path, body) {
-  const headers = { "X-LPS-Token": token };
-  if (body !== undefined) { headers["Content-Type"] = "application/json"; headers["X-LPS"] = "1"; }
+  const headers = {};
+  if (token) headers["X-LPS-Token"] = token;
+  if (method === "POST") headers["X-LPS"] = "1";          // only the page sends it: no requests from other web sites
+  if (body !== undefined) headers["Content-Type"] = "application/json";
   const r = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store" });
   const raw = await r.text().catch(() => "");
   let data;
@@ -104,7 +176,11 @@ async function api(method, path, body) {
   return { status: r.status, data };
 }
 
-function settings() { return schema.sections.flatMap(s => s.settings.map(x => Object.assign({ id: s.name + "." + x.key, section: s.name }, x))); }
+// a setting may be shown in the card of another section of the file ("section": [Services] ftp_server with the photos)
+// a card may be unusable as a whole ("active_when" of the section, with its reason "inactive_why")
+const withId = (sec, x) => Object.assign({ id: (x.section || sec.name) + "." + x.key }, x,
+  { section: x.section || sec.name, card_when: sec.active_when, card_why: sec.inactive_why });
+function settings() { return schema.sections.flatMap(sec => sec.settings.map(x => withId(sec, x))); }
 function byId(id) { return settings().find(s => s.id === id); }
 function changes() { const c = {}; for (const s of settings()) if (values[s.id] !== loaded[s.id]) c[s.id] = values[s.id]; return c; }
 function dirty() { return Object.keys(changes()).length > 0; }
@@ -114,22 +190,239 @@ function holds(cond) {
   if (cond.all) return cond.all.every(holds);
   if (cond.any) return cond.any.some(holds);
   if (cond.not) return !holds(cond.not);
+  if (cond.wifi_adapters || cond.usb_adapters || cond.five_ghz_adapters) return adaptersIn(cond);
   const v = (values[cond.field] || "").trim().toLowerCase();
   if ("is" in cond) return v === String(cond.is).toLowerCase();
   if ("in" in cond) return cond.in.map(x => String(x).toLowerCase()).includes(v);
+  if ("starts_with" in cond) return v.startsWith(String(cond.starts_with).toLowerCase());
   if (cond.empty) return v === "";
   if (cond.not_empty) return v !== "";
   if (cond.contains_any) return v.split(/[,; ]+/).some(x => cond.contains_any.includes(x));
   return true;
 }
-function describe(cond) {
-  if (cond && "is" in cond) { const s = byId(cond.field); return (s ? '"' + s.label + '"' : cond.field) + " is " + (cond.is === "true" ? "on" : cond.is === "false" ? "off" : cond.is); }
+// the Wi-Fi adapters plugged in now ([min, max] of all, or of the USB ones): false where the device does not say
+function adaptersIn(cond) {
+  const a = info.wifi_adapters;
+  if (!Array.isArray(a)) return false;
+  const inside = (n, r) => n >= r[0] && n <= r[1];
+  if (cond.wifi_adapters && !inside(a.length, cond.wifi_adapters)) return false;
+  if (cond.usb_adapters && !inside(a.filter(x => x.usb).length, cond.usb_adapters)) return false;
+  if (cond.five_ghz_adapters && (a.some(x => x.five_ghz !== true && x.five_ghz !== false) ||       // not known yet
+      !inside(a.filter(x => x.five_ghz).length, cond.five_ghz_adapters))) return false;
+  return true;
+}
+// "Used only when ...": the condition in the words of the form
+function valueText(s, v) {
+  if (s && s.type === "bool") return String(v) === "true" ? "on" : "off";
+  const o = s && (s.options || []).find(x => x.value.toLowerCase() === String(v).toLowerCase());
+  return o ? '"' + o.label + '"' : String(v);
+}
+function describe(cond, negate) {
+  if (!cond) return "other settings allow it";
+  if (cond.not) return describe(cond.not, !negate);
+  const s = byId(cond.field), name = s ? '"' + s.label + '"' : cond.field;
+  if ("is" in cond) {
+    if (s && s.type === "bool") return name + " is " + valueText(s, negate ? String(cond.is) !== "true" : cond.is);
+    return name + (negate ? " is not " : " is ") + valueText(s, cond.is);
+  }
+  if ("starts_with" in cond) return name + (negate ? " does not start" : " starts") + " with " + cond.starts_with;
   return "other settings allow it";
 }
 
+// ---- the controls: one per setting, its value always the text of the file ("Section.key" in values)
+const num = x => /^\s*-?\d+(\.\d+)?\s*$/.test(String(x));
+const trimNum = x => String(Math.round(x * 100) / 100);
+// a value shown in another unit than the file's ([Web] low_space_warning_mb shown in GB)
+function shown(s, v) { return s.form_scale && num(v) ? trimNum(parseFloat(v) / s.form_scale.factor) : v; }
+function stored(s, v) { return s.form_scale && num(v) ? String(Math.round(parseFloat(v) * s.form_scale.factor)) : v; }
+const unitOf = s => s.form_scale ? s.form_scale.unit : s.unit;
+
+function textInput(s, v, onValue, extra) {
+  const attrs = Object.assign({ autocomplete: s.type === "password" ? "new-password" : "off", autocapitalize: "off",
+                                spellcheck: "false", oninput: e => onValue(e.target.value) }, extra || {});
+  if (s.type === "int" || s.type === "number" || s.type === "port") {
+    Object.assign(attrs, { type: "text", inputmode: s.type === "number" || s.form_scale ? "decimal" : "numeric" });
+  } else attrs.type = s.type === "password" ? "password" : "text";
+  if (s.max_len) attrs.maxlength = String(s.max_len + 10);
+  if (!attrs.placeholder) {
+    if (s.allow_empty && s.empty_means) attrs.placeholder = "empty = " + s.empty_means;
+    else if (s.examples && s.examples.filter(x => x).length) attrs.placeholder = "for example " + s.examples.filter(x => x)[0];
+  }
+  const input = el("input", attrs);
+  input.value = v;
+  return input;
+}
+
+function radios(s, v, set) {
+  const box = el("div", { class: "radios", id: "f-" + s.id, role: "radiogroup" });
+  const opts = s.options.slice();
+  if (!opts.some(o => o.value.toLowerCase() === v.trim().toLowerCase())) opts.unshift({ value: v, label: v + " (not valid)" });
+  for (const o of opts) {
+    const r = el("input", { type: "radio", name: "r-" + s.id, value: o.value, onchange: () => set(o.value) });
+    r.checked = o.value.toLowerCase() === v.trim().toLowerCase();
+    box.append(el("label", {}, r, el("span", {}, o.label)));
+  }
+  return box;
+}
+
+function select(s, v, set, otherLabel) {
+  const sel = el("select", { id: "f-" + s.id, onchange: e => set(e.target.value) });
+  const now = (v.trim() === "" && s.empty_is ? s.empty_is : v.trim()).toLowerCase();    // channel = (empty) is auto
+  let found = false;
+  for (const o of s.options.filter(o => holds(o.when))) {          // only the choices that fit (channels of the band)
+    const op = el("option", { value: o.value }, o.label);
+    if (o.value.toLowerCase() === now) { op.selected = true; found = true; }
+    sel.append(op);
+  }
+  if (!found) { const op = el("option", { value: v }, otherLabel ? otherLabel.replace("%s", v) : v + " (not valid)"); op.selected = true; sel.prepend(op); }
+  return sel;
+}
+
+// a list of choices plus "other", which asks for a value ([DHCP server] router: self, none or an address)
+function selectOther(s, v, set) {
+  const OTHER = "\u0000other";
+  if (v.trim() === "" && s.empty_is) v = s.empty_is;                     // interface = (empty) is auto
+  const isOpt = s.options.some(o => o.value.toLowerCase() === v.trim().toLowerCase());
+  const input = textInput(s, isOpt ? "" : v, x => set(x), { id: "f-" + s.id + "-other", placeholder: s.other.placeholder || "" });
+  const part = el("div", { class: isOpt ? "hidden" : "" }, el("label", { class: "part", for: "f-" + s.id + "-other" }, s.other.input_label), input);
+  const sel = el("select", { id: "f-" + s.id, onchange: e => {
+    const other = e.target.value === OTHER;
+    part.classList.toggle("hidden", !other);
+    if (other) { set(input.value); input.focus(); } else set(e.target.value);
+  } });
+  for (const o of s.options.concat([{ value: OTHER, label: s.other.label }])) {
+    const op = el("option", { value: o.value }, o.label + (s.adapter_labels ? adapterNote(o.value) : ""));
+    op.selected = o.value === OTHER ? !isOpt : o.value.toLowerCase() === v.trim().toLowerCase();
+    sel.append(op);
+  }
+  return el("div", {}, sel, part);
+}
+
+// Wi-Fi adapter names in a list: what the adapter of that name is, or that it is not plugged in now
+function adapterNote(name) {
+  const a = info.wifi_adapters;
+  if (!Array.isArray(a) || !/^wlan\d+$/.test(name)) return "";
+  const x = a.find(y => y.name === name);
+  return x ? " - " + (x.usb ? "USB Wi-Fi adapter" : "internal Wi-Fi of the Pi") : " - not found now";
+}
+
+// a number with a slider; the field still takes any value of the setting's range
+function slider(s, v, set) {
+  const [lo, hi] = s.slider;
+  const input = textInput(s, shown(s, v), x => { set(stored(s, x)); sync(); }, { id: "f-" + s.id });
+  const range = el("input", { type: "range", min: String(lo), max: String(hi), step: String(s.slider_step || (s.type === "number" || s.form_scale ? 1 : Math.max(1, Math.round((hi - lo) / 200)))),
+                              "aria-label": s.label, oninput: e => { input.value = e.target.value; set(stored(s, e.target.value)); } });
+  const sync = () => { const n = parseFloat(input.value); if (!isNaN(n)) range.value = String(Math.min(hi, Math.max(lo, n))); };
+  sync();
+  return el("div", { class: "slider" }, range, input, el("span", { class: "u" }, unitOf(s) || ""));
+}
+
+// colours: a field #RRGGBB, a square (saturation, brightness) and a bar of hues with movable markers
+function hsvToHex(h, sv, v) {
+  const f = n => { const k = (n + h / 60) % 6; return v - v * sv * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return "#" + [f(5), f(3), f(1)].map(x => Math.round(x * 255).toString(16).padStart(2, "0")).join("");
+}
+function hexToHsv(hex) {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex.trim()); if (!m) return null;
+  const n = parseInt(m[1], 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), d = mx - Math.min(r, g, b);
+  let h = 0;
+  if (d) h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, mx ? d / mx : 0, mx];
+}
+function colour(s, v, set) {
+  let [h, sat, val] = hexToHsv(v) || [0, 0, 0];
+  const input = textInput(s, v, x => { set(x); const c = hexToHsv(x); if (c) { [h, sat, val] = c[1] ? c : [h, c[1], c[2]]; draw(); } }, { id: "f-" + s.id });
+  const dot = el("div", { class: "cp-dot" }), knob = el("div", { class: "cp-knob" });
+  const sv = el("div", { class: "cp-sv", title: "Saturation and brightness" }, dot), hue = el("div", { class: "cp-hue", title: "Colour" }, knob);
+  const swatch = el("div", { class: "cp-swatch" });
+  function draw() {
+    sv.style.backgroundColor = hsvToHex(h, 1, 1);
+    dot.style.left = (sat * 100) + "%"; dot.style.top = ((1 - val) * 100) + "%";
+    knob.style.left = (h / 360 * 100) + "%";
+    swatch.style.background = /^#[0-9a-f]{6}$/i.test(input.value.trim()) ? input.value.trim() : "transparent";
+  }
+  function drag(area, move) {
+    const at = e => { const r = area.getBoundingClientRect(); move(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))); input.value = hsvToHex(h, sat, val); set(input.value); draw(); };
+    area.addEventListener("pointerdown", e => { area.setPointerCapture(e.pointerId); at(e); e.preventDefault(); });
+    area.addEventListener("pointermove", e => { if (area.hasPointerCapture(e.pointerId)) at(e); });
+  }
+  drag(sv, (x, y) => { sat = x; val = 1 - y; });
+  drag(hue, x => { h = Math.min(359.9, x * 360); });
+  draw();
+  return el("div", {}, input, el("div", { class: "cp" }, sv, swatch, hue));
+}
+
+// [Source] location with the choice of the FTP server: the folder of this device (built-in FTP server); with an
+// external one, two choices: an FTP server on the network (name / IP address and FTP folder, ftp://name/folder in
+// the file) or the folder of another FTP program on this device
+const kept = {};      // the values of the other choices, kept while switching (local, remote, localFtp, localView)
+const isFtp = x => /^ftp:\/\//i.test((x || "").trim());
+// empty: the view chosen last, else the first one of this device (Android: the folder of an FTP app, Camera Port)
+const localFtpView = (v, s) => v.trim() ? !isFtp(v) : kept.localView !== undefined ? kept.localView : !!(s && s.local_first);
+function ftpLocation(s, v, set) {
+  const P = s.parts, external = (values[s.mode_field] || "").trim().toLowerCase() === "external";
+  const here = info.here || "on this device";
+  const part = (label, input, help) => [el("label", { class: "part", for: input.id }, label), help ? el("div", { class: "help" }, lines(help)) : null, input];
+  if (!external && P.builtin.note) {                        // Android: no folder to choose (an old value can be removed)
+    return el("div", {}, el("div", { class: "help" }, lines(P.builtin.note)), v.trim() ? textInput(s, v, set, { id: "f-" + s.id }) : null);
+  }
+  if (!external) return el("div", {}, ...part(P.builtin.label, textInput(s, v, set, { id: "f-" + s.id }), P.builtin.help));
+  const local = localFtpView(v, s);
+  const choose = toLocal => {
+    if (toLocal === local) return;
+    const now = values[s.id] || "";
+    if (toLocal) kept.remote = now; else kept.localFtp = now;
+    kept.localView = toLocal;
+    set((toLocal ? kept.localFtp : kept.remote) || ""); rerender(s.id);
+  };
+  const box = el("div", { class: "radios", role: "radiogroup", style: "margin-bottom:10px" });
+  for (const [label, isLocal] of [[P.network.label, false], [P.local.choice + " " + here, true]]) {
+    const r = el("input", { type: "radio", name: "r-" + s.id + "-where", onchange: () => choose(isLocal) });
+    r.checked = isLocal === local;
+    box.append(el("label", {}, r, el("span", {}, label)));
+  }
+  if (local) {
+    const input = textInput(s, v, set, { id: "f-" + s.id, placeholder: P.local.empty_means ? "empty = " + P.local.empty_means : P.local.placeholder + " " + here });
+    return el("div", {}, box, ...part(P.local.label, input, P.local.help));
+  }
+  const m = /^ftp:\/\/([^/]*)\/?(.*)$/i.exec(v.trim()) || [null, "", ""];
+  const host = textInput(s, m[1], () => compose(), { id: "f-" + s.id, placeholder: P.host.placeholder, autocomplete: "off" });
+  const folder = textInput(s, m[2], () => compose(), { id: "f-" + s.id + "-folder", placeholder: P.folder.placeholder });
+  function compose() {
+    const h = host.value.trim().replace(/^ftp:\/\//i, "").replace(/\/+$/, ""), f = folder.value.trim().replace(/^\/+/, "");
+    set(h || f ? "ftp://" + h + (f ? "/" + f : "") : "");
+  }
+  return el("div", {}, box, ...part(P.host.label, host), ...part(P.folder.label, folder));
+}
+// the choice of the FTP server changed: the location of that choice (kept, or the loaded one, or empty)
+function modeChanged(s) {
+  for (const t of settings().filter(x => x.mode_field === s.id)) {
+    const v = values[t.id] || "", l = loaded[t.id] || "";
+    const loadedExternal = (loaded[s.id] || "").trim().toLowerCase() === "external";
+    if ((values[s.id] || "").toLowerCase() === "external") {
+      if (!isFtp(v)) kept.local = v;                       // the folder of the built-in FTP server
+      const localView = localFtpView("", t);
+      const fromFile = loadedExternal && localFtpView(l, t) === localView ? l : "";
+      if (localView) values[t.id] = kept.localFtp !== undefined ? kept.localFtp : fromFile;
+      else values[t.id] = kept.remote !== undefined ? kept.remote : isFtp(l) ? l : "";
+    } else {
+      if (localFtpView(v, t)) kept.localFtp = v; else kept.remote = v;
+      values[t.id] = t.parts.builtin.note ? "" : kept.local !== undefined ? kept.local : loadedExternal ? "" : l;
+    }
+    rerender(t.id);
+  }
+}
+function rerender(id) { const w = $("w-" + id); if (w) w.replaceWith(field(byId(id))); refreshActive(); }
+
 function control(s) {
   const v = values[s.id] ?? "";
-  const set = x => { values[s.id] = x; changed(); };
+  const set = x => {
+    values[s.id] = x;
+    if (settings().some(t => t.mode_field === s.id)) modeChanged(s);
+    for (const t of settings()) if ((t.rerender_on || []).includes(s.id)) rerender(t.id);    // its choices depend on this
+    changed();
+  };
   if (s.type === "bool") {
     const c = el("input", { type: "checkbox", id: "f-" + s.id, onchange: e => set(e.target.checked ? "true" : "false") });
     c.checked = /^(true|yes|on|1)$/i.test(v.trim());
@@ -140,36 +433,31 @@ function control(s) {
     const box = el("div", { class: "choices", id: "f-" + s.id });
     for (const o of s.options) {
       const c = el("input", { type: "checkbox", value: o.value, title: o.help || "" });
-      c.checked = now.includes(o.value);
+      c.checked = now.includes(o.value.toLowerCase());
       c.addEventListener("change", () => set([...box.querySelectorAll("input:checked")].map(x => x.value).join(", ")));
       box.append(el("label", { title: o.help || "" }, c, o.label));
     }
     return box;
   }
-  if (s.type === "choice") {
-    const sel = el("select", { id: "f-" + s.id, onchange: e => set(e.target.value) });
-    for (const o of s.options) { const op = el("option", { value: o.value }, o.label); if (o.value === v.trim().toLowerCase()) op.selected = true; sel.append(op); }
-    return sel;
-  }
-  const attrs = { id: "f-" + s.id, autocomplete: "off", autocapitalize: "off", spellcheck: "false", oninput: e => set(e.target.value) };
-  if (s.type === "int" || s.type === "number" || s.type === "port") {
-    Object.assign(attrs, { type: "text", inputmode: s.type === "number" ? "decimal" : "numeric" });
-  } else attrs.type = s.type === "password" ? "password" : "text";
-  if (s.max_len) attrs.maxlength = String(s.max_len + 10);
-  if (s.allow_empty && s.empty_means) attrs.placeholder = "empty = " + s.empty_means;
-  else if (s.examples && s.examples.filter(x => x).length) attrs.placeholder = "for example " + s.examples.filter(x => x)[0];
-  const input = el("input", attrs);
-  input.value = v;
+  if (s.widget === "radio") return radios(s, v, set);
+  if (s.widget === "select") return select(s, v, set, s.other_label);
+  if (s.widget === "select_other") return selectOther(s, v, set);
+  if (s.widget === "ftp_location") return ftpLocation(s, v, set);
+  if (s.type === "choice") return select(s, v, set);
+  if (s.slider) return slider(s, v, set);
+  if (s.type === "color") return colour(s, v, set);
+  const input = textInput(s, v, set, { id: "f-" + s.id });
   if (s.type !== "password") return input;
   const show = el("button", { type: "button", onclick: () => { input.type = input.type === "password" ? "text" : "password"; show.textContent = input.type === "password" ? "Show" : "Hide"; } }, "Show");
   return el("div", { class: "pw" }, input, show);
 }
 
 function field(s) {
-  const unit = s.unit ? " (" + s.unit + ")" : "";
+  const unit = unitOf(s) && !s.slider ? " (" + unitOf(s) + ")" : "";
+  const own = s.widget === "ftp_location";        // its parts carry their own names
   return el("div", { class: "field", id: "w-" + s.id },
-    el("label", { class: "name", for: "f-" + s.id }, s.label + unit),
-    el("div", { class: "help" }, s.help || ""),
+    own ? null : el("label", { class: "name", for: "f-" + s.id }, s.label + unit),
+    own ? null : el("div", { class: "help" }, lines(s.help)),
     control(s),
     el("div", { class: "why hidden" }),
     el("div", { class: "msgs" }));
@@ -177,29 +465,68 @@ function field(s) {
 
 function build() {
   const form = $("form");
+  const open = new Set([...form.querySelectorAll("details[open]")].map(d => d.id));
   form.innerHTML = "";
+  for (const k in kept) delete kept[k];
   for (const sec of schema.sections) {
-    const card = el("div", { class: "card" }, el("h2", {}, sec.label || sec.name), el("p", { class: "help" }, sec.help || ""));
+    const card = el("div", { class: "card", id: "c-" + sec.name }, el("h2", {}, sec.label || sec.name), el("p", { class: "help" }, lines(sec.help)));
+    if (sec.show_adapters && Array.isArray(info.wifi_adapters)) card.append(el("div", { class: "adapters" }));
+    card.append(el("div", { class: "notes" }));
     const basic = sec.settings.filter(x => x.level !== "advanced"), more = sec.settings.filter(x => x.level === "advanced");
-    for (const x of basic) card.append(field(Object.assign({ id: sec.name + "." + x.key, section: sec.name }, x)));
+    for (const x of basic) card.append(field(withId(sec, x)));
     if (more.length) {
       const d = el("details", { id: "more-" + sec.name }, el("summary", {}, basic.length ? "More settings" : "Settings"));
-      for (const x of more) d.append(field(Object.assign({ id: sec.name + "." + x.key, section: sec.name }, x)));
+      if (open.has(d.id)) d.open = true;
+      for (const x of more) d.append(field(withId(sec, x)));
       card.append(d);
     }
     form.append(card);
   }
+  if (Array.isArray(info.wifi_adapters)) showAdapters();
   refreshActive();
 }
 
+// the Wi-Fi adapters plugged in now, what they support and what they do (Raspberry Pi)
+function showAdapters() {
+  const a = info.wifi_adapters;
+  for (const box of document.querySelectorAll(".adapters")) {
+    box.innerHTML = "";
+    box.append(el("strong", {}, a.length ? "Wi-Fi adapters found now:" : "No Wi-Fi adapter found now."));
+    if (a.length) box.append(el("ul", {}, ...a.map(x => el("li", {}, x.name + " (" + (x.usb ? "USB Wi-Fi adapter" : "internal Wi-Fi of the Pi") +
+      (x.five_ghz === true ? ", 2.4 and 5 GHz" : x.five_ghz === false ? ", 2.4 GHz only" : "") + "): " + (x.role || "")))));
+    box.append(el("div", {}, "Plugged or unplugged an adapter? The Pi needs about 20 seconds, then ",
+      el("button", { type: "button", onclick: checkAdapters }, "Check again")));
+  }
+}
+async function checkAdapters() {
+  const r = await api("GET", "/api/info");
+  if (r.status !== 200) { setState("Cannot check the Wi-Fi adapters (" + r.status + ")."); return; }
+  info.wifi_adapters = r.data.wifi_adapters;
+  showAdapters();
+  for (const t of settings()) if (t.adapter_labels) rerender(t.id);
+  refreshActive();
+  setState("Wi-Fi adapters checked: " + (info.wifi_adapters.length ? info.wifi_adapters.map(x => x.name).join(", ") : "none") + ".");
+}
+
 function refreshActive() {
+  // cards: a title and explanation that depend on other settings, and the notes that hold now
+  for (const sec of schema.sections) {
+    const card = $("c-" + sec.name); if (!card) continue;
+    const alt = (sec.label_when || []).find(x => holds(x.when));
+    card.querySelector("h2").textContent = alt ? alt.label : sec.label || sec.name;
+    card.querySelector(".help").textContent = lines(alt && alt.help !== undefined ? alt.help : sec.help);
+    const notes = card.querySelector(".notes"); notes.innerHTML = "";
+    for (const n of sec.notes || []) if (holds(n.when)) notes.append(el("div", { class: "msg " + (n.level || "info") }, lines(n.text)));
+  }
   for (const s of settings()) {
     const w = $("w-" + s.id); if (!w) continue;
-    const on = holds(s.active_when);
+    const cardOn = holds(s.card_when), on = cardOn && holds(s.active_when);
     w.classList.toggle("off", !on);
     const why = w.querySelector(".why");
     why.classList.toggle("hidden", on);
-    why.textContent = on ? "" : "Used only when " + describe(s.active_when) + ".";
+    why.textContent = on ? "" : !cardOn ? s.card_why || "Not available here." : "Used only when " + describe(s.active_when) + ".";
+    for (const c of w.querySelectorAll("input, select, button")) c.disabled = !on;   // not editable while not used
+    for (const c of w.querySelectorAll(".cp")) c.style.pointerEvents = on ? "" : "none";
   }
 }
 
@@ -219,12 +546,13 @@ async function check() {
 
 function rulesFor(code) { return (schema.rules || []).find(r => r.id === code); }
 // A rule's own text for the form when it has one; else the program's text after the name of the setting
-// ("Port = 0 must be between 1 and 65535.").
+// ("Port = 0 must be between 1 and 65535."). A problem without a setting of the form: its line in the file.
 function formText(p) {
   const rule = rulesFor(p.code);
   if (rule && rule.form_message) return rule.form_message;
   const s = p.field ? byId(p.field) : null;
-  return s ? s.label + " " + p.message : p.text;
+  if (s && s.form_scale) return s.label + ": " + s.form_scale.hint;      // the file's unit is not the form's
+  return s ? s.label + " " + p.message : p.text + " Correct it in Expert mode.";
 }
 
 function showReport(rep) {
@@ -235,17 +563,20 @@ function showReport(rep) {
   const list = el("ul");
   for (const p of all) {
     const rule = rulesFor(p.code);
-    const fields = rule && rule.fields && rule.fields.length ? rule.fields : (p.field ? [p.field] : []);
+    const fields = rule && rule.fields && rule.fields.length ? rule.fields.filter(id => byId(id)) : (p.field ? [p.field] : []);
     const label = id => { const s = byId(id); return s ? s.label : id; };
+    const text = formText(p);
     for (const id of fields) {
       const w = $("w-" + id); if (!w) continue;
       if (p.level === "error") w.classList.add("err");
       const d = w.closest("details"); if (d) d.open = true;
-      const text = formText(p);
-      w.querySelector(".msgs").append(el("div", { class: "msg " + p.level }, text, id === p.field && p.hint ? el("span", { class: "hint" }, p.hint) : null));
+      const scaled = (byId(id) || {}).form_scale;
+      w.querySelector(".msgs").append(el("div", { class: "msg " + p.level }, text, id === p.field && p.hint && !rule && !scaled ? el("span", { class: "hint" }, p.hint) : null));
     }
     const where = fields.length ? el("a", { href: "#w-" + fields[0] }, fields.map(label).join(" + ")) : el("span", {}, p.line ? "Line " + p.line : "Settings file");
-    list.append(el("li", { class: p.level }, where, ": ", formText(p)));
+    // a rule: the settings, then its text; one setting: its name (the link) followed by the program's text
+    const own = !(rule && rule.form_message) && p.field && byId(p.field) && !byId(p.field).form_scale;
+    list.append(own ? el("li", { class: p.level }, where, " " + p.message) : el("li", { class: p.level }, where, ": ", text));
   }
   box.innerHTML = "";
   if (all.length) {
@@ -285,19 +616,28 @@ async function save() {
   else setState("Not saved: " + (r.data.error || r.status));
 }
 
-async function openExpert() {
-  if (dirty() && !confirm("The changes in the form are not saved. Open expert mode anyway (they are lost)?")) return;
-  const r = await api("GET", "/api/text");
-  if (r.status !== 200) { setState("Cannot read the file: " + (r.data.error || r.status)); return; }
-  $("text").value = r.data.text; textRevision = r.data.revision;
-  expert = true; $("form").classList.add("hidden"); $("expert").classList.remove("hidden"); $("mode").textContent = "Form";
-  $("undo").textContent = "Check"; $("problems").classList.add("hidden");
-  setState("Expert mode: Check shows the errors, Save saves only a file without errors.");
+// ---- expert mode: the whole file
+function showExpert(on) {
+  expert = on;
+  $("form").classList.toggle("hidden", on); $("expert").classList.toggle("hidden", !on);
+  $("mode").textContent = on ? "Form" : "Expert mode";
+  $("undo").textContent = on ? "Check" : "Undo";
+  if (on) $("problems").classList.add("hidden");
   updateBar();
 }
+async function openExpert(text, name) {
+  if (dirty() && !confirm("The changes in the form are not saved. Open expert mode anyway (they are lost)?")) return false;
+  const r = await api("GET", "/api/text");
+  if (r.status !== 200) { setState("Cannot read the file: " + (r.data.error || r.status)); return false; }
+  savedText = r.data.text; textRevision = r.data.revision;
+  $("text").value = text === undefined ? r.data.text : text;
+  showExpert(true);
+  setState("Expert mode: Check shows the errors, Save saves only a file without errors.");
+  return true;
+}
 async function closeExpert() {
-  expert = false; $("form").classList.remove("hidden"); $("expert").classList.add("hidden"); $("mode").textContent = "Expert mode";
-  $("undo").textContent = "Undo";
+  if ($("text").value !== savedText && !confirm("The changes in the file are not saved. Go back to the form anyway (they are lost)?")) return;
+  showExpert(false);
   await load();
 }
 function showTextReport(rep) {
@@ -305,37 +645,240 @@ function showTextReport(rep) {
   box.innerHTML = "";
   if (all.length) {
     const list = el("ul");
-    for (const p of all) list.append(el("li", {}, p.text, p.hint ? el("div", { class: "msg error" }, p.hint) : null));
-    box.append(el("strong", {}, (rep.errors || []).length ? "Errors: the file is not saved until they are corrected." : "Notes (saving is allowed):"), list);
+    for (const p of all) {
+      const li = el("li", {}, p.text, p.hint ? el("div", { class: "msg error" }, p.hint) : null);
+      if (p.line) { li.style.cursor = "pointer"; li.title = "Go to line " + p.line; li.onclick = () => goToLine(p.line); }
+      list.append(li);
+    }
+    box.append(el("strong", {}, (rep.errors || []).length ? "Errors (tap one to go to its line): the file is not saved until they are corrected." : "Notes (saving is allowed):"), list);
   }
   box.classList.toggle("hidden", !all.length);
+  box.style.borderColor = (rep.errors || []).length ? "var(--red)" : "#e0c060";
   return (rep.errors || []).length;
 }
-async function checkText() {
+function goToLine(n) {
+  const ta = $("text"), lines = ta.value.split("\n");
+  let pos = 0;
+  for (let i = 0; i < n - 1 && i < lines.length; i++) pos += lines[i].length + 1;
+  ta.focus(); ta.setSelectionRange(pos, pos + (lines[n - 1] || "").length);
+  const lh = parseFloat(getComputedStyle(ta).lineHeight) || 18; ta.scrollTop = Math.max(0, (n - 4) * lh);
+}
+async function checkText(intro) {
   const r = await api("POST", "/api/check", { text: $("text").value });
-  if (r.status === 200) setState(showTextReport(r.data) ? "The file has errors." : "No errors.");
+  if (r.status === 200) setState((intro ? intro + " " : "") + (showTextReport(r.data) ? "The file has errors." : "No errors."));
 }
 async function saveText() {
   const r = await api("POST", "/api/save-text", { revision: textRevision, text: $("text").value });
-  if (r.status === 200) { showTextReport(r.data); textRevision = r.data.revision; setState(info.saved_note || "Saved."); }
+  if (r.status === 200) {
+    showTextReport(r.data); textRevision = r.data.revision; savedText = $("text").value;
+    setState(r.data.unchanged ? "No changes to save." + (has("restart") ? " To start the program again: Restart." : "") : info.saved_note || "Saved.");
+  }
   else if (r.status === 422) { showTextReport(r.data); setState("Not saved: correct the errors first."); }
-  else if (r.status === 409) { alert(r.data.message); const t = await api("GET", "/api/text"); $("text").value = t.data.text; textRevision = t.data.revision; }
+  else if (r.status === 409) { alert(r.data.message); $("text").value = savedText = r.data.text; textRevision = r.data.revision; }
   else setState("Not saved: " + (r.data.error || r.status));
 }
 
 async function defaults() {
+  if (!confirm("Load the default settings? " + (info.defaults_note || "") + " Nothing is saved until you press Save.")) return;
   const r = await api("GET", "/api/defaults");
   if (r.status !== 200) return;
-  if (expert) { $("text").value = r.data.text; setState("Defaults loaded (not saved yet). " + (info.defaults_note || "")); return; }
+  if (expert) { $("text").value = r.data.text; checkText("Defaults loaded (not saved yet)."); return; }
   values = Object.assign({}, r.data.values); build(); changed();
   setState("Defaults loaded (not saved yet). " + (info.defaults_note || ""));
+}
+
+// ---- dialogs (Export, Import, low free space)
+const overlay = $("overlay"), box = overlay.querySelector(".box");
+function closeDialog() { overlay.classList.add("hidden"); box.innerHTML = ""; }
+function dialog(title, text, choices, alarm) {
+  box.innerHTML = ""; box.className = "box" + (alarm ? " alarm" : "");
+  box.append(el("h3", {}, title));
+  for (const t of [].concat(text)) box.append(el("p", {}, t));
+  const list = el("div", { class: "choices" });
+  for (const c of choices.concat([{ label: "Close" }])) list.append(el("button", { class: c.cls || "", onclick: () => { closeDialog(); if (c.action) c.action(); } }, c.label));
+  box.append(list);
+  overlay.classList.remove("hidden");
+}
+overlay.addEventListener("click", e => { if (e.target === overlay) closeDialog(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !overlay.classList.contains("hidden")) closeDialog(); });
+function size(n) {
+  return n >= 1073741824 ? (n / 1073741824).toFixed(1) + " GB" : n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.ceil(n / 1024) + " KB";
+}
+const device = () => info.device_name || "this device";
+
+// Devices: the Live Photo Show programs on the network (each answers while its settings page is on the network)
+$("devices").onclick = async () => {
+  const title = "Devices on the network";
+  dialog(title, ["Looking for Live Photo Show programs on the network..."], []);
+  let r;
+  try { r = await api("GET", "/api/devices"); } catch (e) { r = { status: 0, data: { error: String(e) } }; }
+  if (overlay.classList.contains("hidden")) return;                       // closed meanwhile
+  const list = (r.status === 200 && r.data.devices) || [];
+  box.innerHTML = ""; box.className = "box";
+  box.append(el("h3", {}, title));
+  if (r.status !== 200) box.append(el("p", {}, "Cannot look for devices: " + ((r.data && r.data.error) || ("error " + r.status))));
+  else if (!list.length) box.append(el("p", {}, "No device found."));
+  for (const d of list) {
+    const what = (d.name || d.product) + (d.version ? " " + d.version : "");
+    box.append(el("p", { class: "device" }, el("b", {}, d.device_name || d.address), d.self ? " (this device)" : "", el("br"),
+      what, el("br"), d.self ? d.url : el("a", { href: d.url, target: "_blank", rel: "noopener" }, d.url)));
+  }
+  box.append(el("p", {}, "A device is listed while its settings page is open to the network (in the Android apps: " +
+    "after a page password is set). Each page asks for its own password."));
+  const c = el("div", { class: "choices" });
+  c.append(el("button", { class: "main", onclick: () => $("devices").click() }, "Search again"), el("button", { onclick: closeDialog }, "Close"));
+  box.append(c);
+};
+
+// Export: the saved settings file, to this phone or computer (a name with the date and time is suggested), or as a
+// copy on the device
+const pad = n => String(n).padStart(2, "0");
+function exportName() {
+  const d = new Date(), p = String(info.product || "lps-basic").split("-");
+  const product = p[0].toUpperCase() + p.slice(1).map(x => "-" + x.charAt(0).toUpperCase() + x.slice(1)).join("");
+  return product + "_Settings_" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "_" + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()) + ".ini";
+}
+$("export").onclick = () => {
+  dialog("Export the settings", ["The saved settings are exported to a text file" + (dirty() || (expert && $("text").value !== savedText) ? " (your changes not saved yet are not included)." : ".") +
+    " It contains the passwords of the settings: keep it safe."], [
+    { label: "Save to this phone or computer...", cls: "main", action: saveToDevice },
+    { label: "Save a copy on " + device() + " (" + (info.here || "on the device") + ")", action: exportCopy }]);
+};
+async function savedFile() {
+  const r = await fetch("/api/download", { cache: "no-store", headers: token ? { "X-LPS-Token": token } : {} });
+  if (r.status !== 200) throw new Error("error " + r.status);
+  return r.text();
+}
+async function saveToDevice() {
+  const name = exportName();
+  try {
+    if (window.LPSNative && window.LPSNative.saveFile) {                 // the app on Android: its own Save dialog
+      window.LPSNative.saveFile(name, await savedFile());
+      return;
+    }
+    if (window.showSaveFilePicker) {                                     // choose the folder and the name
+      let handle;
+      try {
+        handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: "Settings file", accept: { "text/plain": [".ini"] } }] });
+      } catch (e) {
+        if (e.name === "AbortError") { setState("Not exported."); return; }
+        handle = null;                                                    // not allowed here: a download instead
+      }
+      if (handle) {
+        const text = await savedFile(), w = await handle.createWritable();
+        await w.write(text); await w.close();
+        setState("Exported as " + handle.name + ".");
+        return;
+      }
+    }
+    const url = URL.createObjectURL(new Blob([await savedFile()], { type: "application/octet-stream" }));
+    const a = el("a", { href: url, download: name }); document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    setState("Exported as " + name + " (see the downloads of this browser).");
+  } catch (e) { setState("Not exported: " + e.message); }
+}
+async function exportCopy() {
+  const r = await api("POST", "/api/export");
+  if (r.status !== 200) { setState("Copy not saved: " + (r.data.error || ("error " + r.status))); return; }
+  setState("Copy saved on " + device() + ": " + r.data.name + " (in " + r.data.folder + ").");
+}
+
+// Import: the file is checked; shown in the form when the form can show all its problems, otherwise in expert mode.
+// Nothing is saved until Save.
+async function imported(name, raw) {
+  const text = raw.replace(/^﻿/, "");
+  if (expert) {
+    if ($("text").value !== savedText && !confirm("Replace your changes not saved yet with the imported file?")) return;
+    $("text").value = text;
+    return checkText("Imported " + name + " (not saved yet): press Save to use it.");
+  }
+  if (dirty() && !confirm("Replace your changes not saved yet with the imported file?")) return;
+  const r = await api("POST", "/api/check", { text });
+  if (r.status !== 200) { setState("Cannot check " + name + ": " + (r.data.error || ("error " + r.status))); return; }
+  const errors = r.data.errors || [];
+  if (!r.data.values || errors.some(p => !p.field)) {                      // a problem the form cannot show
+    if (await openExpert(text)) checkText("Imported " + name + " (not saved yet): it has errors to correct here, then Save.");
+    return;
+  }
+  values = Object.assign({}, r.data.values);
+  build(); changed();
+  clearTimeout(checkTimer);                   // already checked: the report of the file, and this message, stay
+  showReport(r.data);
+  setState(errors.length ? "Imported " + name + ": correct the " + (errors.length === 1 ? "error" : errors.length + " errors") + ", then Save."
+                         : !dirty() ? "Imported " + name + ": the same as the saved settings, nothing to save."
+                         : "Imported " + name + " without errors (not saved yet): press Save to use it.");
+}
+const fileInput = $("file");
+fileInput.onchange = () => {
+  const f = fileInput.files[0]; fileInput.value = "";
+  if (!f) return;
+  if (f.size > 512 * 1024) { setState(f.name + " is too large for a settings file."); return; }
+  const rd = new FileReader();
+  rd.onload = () => imported(f.name, String(rd.result));
+  rd.onerror = () => setState("Cannot read " + f.name + ".");
+  rd.readAsText(f);
+};
+$("import").onclick = async () => {
+  const r = await api("GET", "/api/exports");
+  const files = (r.data && r.data.files) || [];
+  const choices = [{ label: "Choose a file on this phone or computer...", cls: "main", action: () => fileInput.click() }];
+  for (const f of files) choices.push({ label: "Copy on " + device() + ": " + f.time + "  (" + f.name + ")", action: async () => {
+    const c = await api("GET", "/api/exports/" + encodeURIComponent(f.name));
+    if (c.status !== 200) { setState("Cannot read " + f.name + ": " + (c.data.error || ("error " + c.status))); return; }
+    imported(f.name, c.data.text || "");
+  } });
+  dialog("Import settings", ["The file is checked and its settings are shown, with any errors. Nothing is saved until you press Save." +
+    (files.length ? "" : " No copies are saved on " + device() + " yet (Export > Save a copy).")], choices);
+};
+
+// Delete photos: the photos stored by the program, after a confirmation
+$("delete").onclick = async () => {
+  const c = await api("GET", "/api/photos");
+  if (c.status !== 200) { setState("Cannot count the photos: " + (c.data.error || ("error " + c.status))); return; }
+  if (c.data.note) { setState(c.data.note); return; }
+  const where = (c.data.folders || []).join(", ");
+  if (!c.data.count) { setState("No photos to delete in " + where + "."); return; }
+  if (!confirm("Delete " + c.data.count + " photo" + (c.data.count === 1 ? "" : "s") + " (" + size(c.data.bytes) + ") in " + where +
+      "?\n\nThey cannot be recovered. The photo on the display stays until the next one arrives.")) return;
+  const r = await api("POST", "/api/delete-photos");
+  if (r.status !== 200) { setState("Photos not deleted: " + (r.data.error || ("error " + r.status))); return; }
+  space();
+  setState(r.data.deleted + " photo" + (r.data.deleted === 1 ? "" : "s") + " deleted, " + size(r.data.bytes) + " freed." +
+    (r.data.failed ? " " + r.data.failed + " could not be deleted (in use?)." : ""));
+};
+
+// Free space where the photos are stored; a warning below [Web] low_space_warning_mb
+let warned = false;
+async function space() {
+  const spaceEl = $("space");
+  let r; try { r = await api("GET", "/api/space"); } catch (e) { return; }
+  const s = r.data || {};
+  if (r.status !== 200 || s.error || s.free < 0) { spaceEl.textContent = "Free space: unknown" + (s.error ? " (" + s.error + ")" : ""); return; }
+  const low = s.warn > 0 && s.free < s.warn;
+  spaceEl.textContent = (low ? "Low space! " : "") + "Free space: " + size(s.free) + (s.total > 0 ? " of " + size(s.total) : "") + "  (" + s.folder + ")";
+  spaceEl.className = low ? "low" : "";
+  if (low && !warned && overlay.classList.contains("hidden")) {
+    warned = true;
+    dialog("Little free space on " + device(), ["Only " + size(s.free) + " free" + (s.total > 0 ? " of " + size(s.total) : "") + " where the photos are stored (" +
+      s.folder + "). The warning starts below " + size(s.warn) + " (Low space warning below, in This settings page).",
+      "When the disk is full, new photos from the camera cannot be received. Free space with Delete photos, or delete other files on " + device() + "."],
+      has("photos") ? [{ label: "Delete photos...", cls: "danger", action: () => $("delete").click() }] : [], true);
+  }
+  if (!low) warned = false;
 }
 
 $("save").onclick = save;
 $("undo").onclick = () => { if (expert) return checkText(); values = Object.assign({}, loaded); build(); changed(); };
 $("defaults").onclick = defaults;
 $("mode").onclick = () => expert ? closeExpert() : openExpert();
-window.addEventListener("beforeunload", e => { if (!expert && dirty()) { e.preventDefault(); e.returnValue = ""; } });
+// Restart: the program starts again with the saved settings (changes not saved are not used)
+$("restart").onclick = async () => {
+  const unsaved = expert ? $("text").value !== savedText : dirty();
+  if (!confirm("Restart " + info.name + "?\n\n" + (info.restart_note || "") + (unsaved ? "\n\nYour changes are not saved yet: they are not used (press Save first to use them)." : ""))) return;
+  const r = await api("POST", "/api/restart");
+  setState(r.status === 200 ? "Restarting: the display shows the start screen in a few seconds." : "Not restarted: " + (r.data.error || ("error " + r.status)));
+};
+window.addEventListener("beforeunload", e => { if (expert ? $("text").value !== savedText : dirty()) { e.preventDefault(); e.returnValue = ""; } });
 
 (async () => {
   const i = await api("GET", "/api/info");
@@ -343,10 +886,16 @@ window.addEventListener("beforeunload", e => { if (!expert && dirty()) { e.preve
   info = i.data;
   const s = await api("GET", "/api/schema");
   schema = s.data;
-  document.title = info.name + " settings - " + info.device_name;
+  document.title = info.device_name + " - " + info.name + " settings";
   $("title").textContent = info.name + " settings";
   $("subtitle").textContent = info.device_name + "  -  version " + info.version;
+  if (info.logo) { $("logo").src = info.logo; $("logo").classList.remove("hidden"); }
+  if (info.website) { const a = $("contact"); a.href = info.website; a.textContent = info.contact || info.website; a.title = info.website + " - also to write an e-mail"; a.classList.remove("hidden"); }
+  for (const [f, id] of [["space", "space"], ["export", "export"], ["import", "import"], ["photos", "delete"], ["devices", "devices"]]) if (has(f)) $(id).classList.remove("hidden");
+  if (has("restart")) { $("restart").classList.remove("hidden"); document.querySelector(".bar").style.setProperty("--buttons", "5"); }
+  if (["space", "export", "import", "photos", "devices"].some(has)) $("tools").classList.remove("hidden");
   await load();
+  if (has("space")) { space(); setInterval(space, 60000); }
 })();
 </script>
 </body>

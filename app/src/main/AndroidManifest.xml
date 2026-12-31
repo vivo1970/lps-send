@@ -18,6 +18,9 @@
          local network when [Web] enabled = true). ACCESS_NETWORK_STATE: choose the Wi-Fi network
          of the server (a Wi-Fi without Internet, such as the one of the Raspberry Pi). Nothing is sent to the internet. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- CHANGE_WIFI_MULTICAST_STATE: the Devices list of the settings page (the other Live Photo Show programs on the
+         local network): while the page is on the network, the Wi-Fi keeps the broadcasts it would drop to save power. -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Keep sending with the screen off: the notification "LPS Send is running" (foreground service), the CPU awake
          during an upload, and the request to be left out of battery optimization (asked, the user decides). -->

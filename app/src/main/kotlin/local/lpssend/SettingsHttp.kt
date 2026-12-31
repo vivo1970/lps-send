@@ -14,18 +14,20 @@ import java.util.Locale
 import java.util.concurrent.Semaphore
 
 /**
- * The small HTTP server of the settings page (docs/SETTINGS-DESIGN.md), without Android classes.
+ * The small HTTP server of the settings page (docs/SETTINGS-DESIGN.md of Live Photo Show Basic), without Android classes
+ * (the same as in Live Photo Show Basic).
  *
  * Who may ask:
  * - inside the app (the WebView, address 127.0.0.1): the token made at each start, sent as the header X-LPS-Token;
- * - from the network: only when [Access.network] is on and a password is set, only from private addresses (local
+ * - from the network: only when [Access.network] is on (a page password is set), only from private addresses (local
  *   network, hotspot), with HTTP Basic authentication (any user name, the [Web] password).
- * Every POST needs the header X-LPS: 1 and a JSON body, so that another web site open in the same browser cannot send
- * one (the browser refuses such a request to another address without asking this server first).
+ * Every POST needs the header X-LPS: 1 (and a JSON body when it has one), so that another web site open in the same
+ * browser cannot send one (the browser refuses such a request to another address without asking this server first).
  */
 class SettingsHttp(
-    private val api: SettingsApi,
+    private val api: (method: String, path: String, body: String) -> Reply,
     private val page: ByteArray,
+    private val files: Map<String, Pair<String, ByteArray>>,     // public files: path -> (type, content), e.g. the logo
     val token: String,
     private val access: () -> Access,
 ) {
@@ -114,7 +116,7 @@ class SettingsHttp(
         head.append("Content-Type: ${reply.type}\r\n")
         head.append("Content-Length: ${reply.body.size}\r\n")
         head.append("Connection: close\r\n")
-        head.append("Cache-Control: no-store\r\n")
+        if (!reply.headers.containsKey("Cache-Control")) head.append("Cache-Control: no-store\r\n")
         head.append("X-Content-Type-Options: nosniff\r\n")
         head.append("X-Frame-Options: DENY\r\n")
         head.append("Referrer-Policy: no-referrer\r\n")
@@ -130,6 +132,11 @@ class SettingsHttp(
     fun respond(req: Request): Reply {
         val path = req.path
         val isApi = path.startsWith("/api/")
+        files[path]?.let { (type, data) ->                  // the logo is not secret: browsers may ask without the password
+            if (req.method != "GET" && req.method != "HEAD") return text(405, "Method not allowed")
+            if (!req.remote.isLoopbackAddress && !isPrivate(req.remote)) return text(403, "Only from the local network.")
+            return Reply(200, type, data, mapOf("Cache-Control" to "max-age=86400"))
+        }
         if (path != "/" && path != "/index.html" && !isApi) return text(404, "Not found")
         if (req.method != "GET" && req.method != "HEAD" && !(isApi && req.method == "POST")) return text(405, "Method not allowed")
 
@@ -140,7 +147,7 @@ class SettingsHttp(
             // from the network (or a program of the phone without the token): the page password
             if (!local && !isPrivate(req.remote)) return text(403, "Only from the local network.")
             if (!a.network || a.password.isEmpty()) {
-                return text(403, if (local) "Open the settings from the app." else
+                return json(403, if (local) "Open the settings from the app (Settings)." else
                     "The settings page is not allowed from the network: in the app, Settings, turn on 'Allow from the network' and set a password.")
             }
             if (!passwordOk(req.headers["authorization"], a.password)) {
@@ -151,15 +158,15 @@ class SettingsHttp(
         }
         if (!isApi) return Reply(200, "text/html; charset=utf-8", page)
         if (req.method == "POST") {
-            if (req.headers["x-lps"] != "1" || !(req.headers["content-type"] ?: "").lowercase(Locale.ROOT).startsWith("application/json"))
-                return text(403, "Refused: not sent by the settings page.")
+            val type = (req.headers["content-type"] ?: "").lowercase(Locale.ROOT)
+            if (req.headers["x-lps"] != "1" || (req.body.isNotEmpty() && !type.startsWith("application/json")))
+                return json(403, "Refused: not sent by the settings page.")
         }
-        val r = api.handle(if (req.method == "HEAD") "GET" else req.method, path, req.body)
-        return Reply(r.code, r.type, r.body.toByteArray(Charsets.UTF_8))
+        return api(if (req.method == "HEAD") "GET" else req.method, path, req.body)
     }
 
     companion object {
-        const val MAX_BODY = 256 * 1024
+        const val MAX_BODY = 512 * 1024
         const val MAX_HEAD = 16 * 1024
         const val MAX_CONNECTIONS = 16
         const val PORT_TRIES = 20
@@ -167,9 +174,12 @@ class SettingsHttp(
 
         fun text(code: Int, msg: String) = Reply(code, "text/plain; charset=utf-8", msg.toByteArray(Charsets.UTF_8))
 
+        fun json(code: Int, error: String) = Reply(code, "application/json; charset=utf-8", Json.write(mapOf("error" to error)).toByteArray(Charsets.UTF_8))
+
         fun reason(code: Int) = when (code) {
             200 -> "OK"; 400 -> "Bad Request"; 401 -> "Unauthorized"; 403 -> "Forbidden"; 404 -> "Not Found"
             405 -> "Method Not Allowed"; 409 -> "Conflict"; 413 -> "Payload Too Large"; 422 -> "Unprocessable Entity"
+            500 -> "Internal Server Error"
             else -> "Error"
         }
 

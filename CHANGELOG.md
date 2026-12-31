@@ -15,6 +15,13 @@ All notable changes to Live Photo Show Send are listed here.
 - **Settings from a computer**: `[Web] enabled`, `port` (8080) and `password` open the same page from a browser on
   the local network (password asked, private addresses only), to set up many phones from one PC; hold Settings for
   the address and its QR code. `[Device] name` is shown in the title of the page.
+- **Export / Import** on the settings page: Export saves the settings in a file you choose
+  (`LPS-Send_Settings_YYYYMMDD_HHMMSS.ini`, with the Android Save dialog) or keeps a copy in the app; Import opens
+  such a file or copy and shows it in the form, nothing saved until Save. Back asks before leaving with changes not
+  saved. The page is the same as in Live Photo Show Basic (logo and website in its title).
+- **Devices** on the settings page: the Live Photo Show programs on the same network (other phones, Live Photo
+  Show Basic on a Raspberry Pi, PC or phone) with a link to each settings page; this phone answers while its page
+  is on the network (UDP port 48080, local network only).
 - Small HTTP server of the page (inside the phone on 127.0.0.1 with a token made at each start; on the network only
   when allowed), with conflict detection when two people save at the same time.
 

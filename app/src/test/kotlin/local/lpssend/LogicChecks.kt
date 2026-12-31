@@ -435,10 +435,38 @@ fun apiChecks(root: String) {
     check(dv["Server.port"] == "21" && dv["Web.password"] == "secret1" && dv["Web.enabled"] == "true" && dv["Device.name"] == "Camera 1", "defaults keep the page settings and the name")
     check(Config.check(d["text"] as String).second.isEmpty(), "defaults text: no problem")
 
+    // Export / Import: the file to download, and copies kept in the app's folder
+    check((call("GET", "/api/info").second["features"] as List<*>).isEmpty() && call("POST", "/api/export").first == 404 &&
+        call("GET", "/api/exports").first == 404, "no copies without a folder")
+    val dir = java.nio.file.Files.createTempDirectory("lps-send-exports").toFile()
+    try {
+        val api2 = SettingsApi(schemaJson, store, info = { mapOf("device_name" to "Galaxy A50") }, onSaved = { _, _ -> },
+            exportFolder = { java.io.File(dir, "copies") })
+        fun call2(m: String, path: String): Pair<Int, Map<*, *>> = api2.handle(m, path, "").let { it.code to (Json.parse(it.body) as Map<*, *>) }
+        check(call2("GET", "/api/info").second["features"] == listOf("export", "import"), "features: export and import")
+        val dl = api2.handle("GET", "/api/download", "")
+        check(dl.code == 200 && dl.body == file && dl.type == "application/octet-stream" &&
+            Regex("attachment; filename=\"lps-send-Galaxy-A50-\\d{8}-\\d{6}\\.ini\"").matches(dl.headers["Content-Disposition"] ?: ""), "download: ${dl.headers}")
+        check(SettingsApi.exportFileName("  Phone / 1 ", java.util.Date(0)).matches(Regex("lps-send-Phone-1-19700101-\\d{6}\\.ini")) &&
+            SettingsApi.exportFileName("???", java.util.Date(0)).startsWith("lps-send-device-"), "export file name")
+        val (e1, x1) = call2("POST", "/api/export")
+        val (_, x2) = call2("POST", "/api/export")
+        check(e1 == 200 && (x1["name"] as String).startsWith("lps-send-Galaxy-A50-") && x1["name"] != x2["name"], "export: two copies: $x1 $x2")
+        val list = (call2("GET", "/api/exports").second["files"] as List<*>).map { (it as Map<*, *>)["name"] }
+        check(list.size == 2 && list.containsAll(listOf(x1["name"], x2["name"])), "exports: listed")
+        check(call2("GET", "/api/exports/" + x1["name"]).second["text"] == file, "exports: a copy read back")
+        check(call2("GET", "/api/exports/..%2Fsecret.ini").first == 404 && call2("GET", "/api/exports/other.ini").first == 404, "exports: only copies of the folder")
+        check(call2("GET", "/api/devices").first == 404, "no devices list without Discovery")
+        val api3 = SettingsApi(schemaJson, store, info = { mapOf("device_name" to "A") }, onSaved = { _, _ -> },
+            devices = { listOf(mapOf("device_name" to "Stage left")) })
+        check((Json.parse(api3.handle("GET", "/api/info", "").body) as Map<*, *>)["features"] == listOf("devices") &&
+            api3.handle("GET", "/api/devices", "").body == "{\"devices\":[{\"device_name\":\"Stage left\"}]}", "devices list")
+    } finally { dir.deleteRecursively() }
+
     // who may ask
     val page = "<html>form</html>".toByteArray()
     var access = SettingsHttp.Access(false, "")
-    val http = SettingsHttp(api, page, "tok123") { access }
+    val http = SettingsHttp(api::reply, page, mapOf("/logo.png" to ("image/png" to byteArrayOf(1, 2, 3))), "tok123") { access }
     val lo = java.net.InetAddress.getByName("127.0.0.1")
     val lan = java.net.InetAddress.getByName("192.168.50.23")
     val wan = java.net.InetAddress.getByName("8.8.8.8")
@@ -453,6 +481,9 @@ fun apiChecks(root: String) {
     check(ask("POST", "/api/validate", mapOf("x-lps-token" to "tok123", "x-lps" to "1", "content-type" to "text/plain"), body = "{\"changes\":{}}").code == 403, "POST not JSON: refused")
     check(ask("POST", "/api/validate", mapOf("x-lps-token" to "tok123") + json, body = "{\"changes\":{}}").code == 200, "POST from the page: allowed")
     check(ask("GET", "/other").code == 404 && ask("DELETE", "/api/info").code == 405, "other paths and methods")
+    check(ask("GET", "/logo.png", from = lan).code == 200 && ask("GET", "/logo.png", from = wan).code == 403 &&
+        ask("POST", "/logo.png", from = lan).code == 405, "the logo: public on the local network only")
+    check(ask("POST", "/api/export", mapOf("x-lps-token" to "tok123", "x-lps" to "1")).code == 404, "POST without a body needs no JSON type")
     check(ask("GET", "/", from = lan).code == 403, "network, page not allowed: refused")
     access = SettingsHttp.Access(true, "secret1")
     val r401 = ask("GET", "/", from = lan)
@@ -513,6 +544,29 @@ fun main(args: Array<String>) {
     ftpChecks()
     connectChecks()
     problemTextChecks()
+    discoveryChecks()
     println("$checks checks, $failed failed")
     exitProcess(if (failed == 0) 0 else 1)
+}
+
+/** The Devices list: the same protocol and the same bytes as Live Photo Show Basic (its checks have the full set). */
+fun discoveryChecks() {
+    println("Devices list (discovery)")
+    val ip = { a: String -> java.net.InetAddress.getByName(a) }
+    check(Discovery.isPrivate(ip("192.168.50.23")) && Discovery.isPrivate(ip("10.0.0.1")) && !Discovery.isPrivate(ip("8.8.8.8")) &&
+        !Discovery.isPrivate(ip("172.32.0.1")), "private addresses")
+    fun fields(name: String, port: Int) = mapOf<String, Any?>("product" to "lps-send", "name" to "Live Photo Show Send", "version" to "0.3.3",
+        "platform" to "android", "device_name" to name, "port" to port)
+    val reply = Discovery.replyBytes(fields("Galaxy A50", 8080))
+    check(String(reply, Charsets.UTF_8) == "{\"lps_discovery\":1,\"product\":\"lps-send\",\"name\":\"Live Photo Show Send\",\"version\":\"0.3.3\"," +
+        "\"platform\":\"android\",\"device_name\":\"Galaxy A50\",\"port\":8080}", "reply bytes")
+    check(Discovery.parseReply(reply, reply.size, ip("192.168.50.23"))?.get("url") == "http://192.168.50.23:8080/", "reply read back")
+    check(Discovery.parseReply("{\"lps_discovery\":1,\"port\":true}".toByteArray(), 31, ip("10.0.0.1")) == null, "bad reply refused")
+    val r = Discovery { fields("Galaxy A50", 8080) }
+    val req = Discovery.REQUEST.toByteArray()
+    check(r.answer(req, req.size, ip("8.8.8.8"), 0.0) == null && r.answer(req, req.size, ip("192.168.50.1"), 0.0) != null, "answers only the local network")
+    val a = Discovery { fields("Galaxy A50", 8080) }
+    val pa = a.start(0)
+    val found = try { Discovery.find(listOf(java.net.InetSocketAddress("127.0.0.1", pa)), 500, 8080) } finally { a.stop() }
+    check(found.size == 1 && found[0]["device_name"] == "Galaxy A50" && found[0]["self"] == true, "found on this computer: $found")
 }

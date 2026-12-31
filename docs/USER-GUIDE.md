@@ -122,6 +122,14 @@ password with "Show") and examples. The less common settings are under **More se
 - After **Save**, sending restarts with the new settings when it is on.
 - **Expert mode** shows the whole settings file `lps-send.ini`, with an explanation above each line. It is checked
   with the same rules: a file with errors is not saved.
+- **Export** saves the settings in a file you choose (`LPS-Send_Settings_YYYYMMDD_HHMMSS.ini`), or keeps a copy in
+  the app; **Import** opens such a file (or a copy kept in the app) and shows its settings in the form, with any
+  errors on their fields: nothing is saved until **Save**. The file contains the passwords: keep it safe.
+- **Back** asks before leaving when there are changes not saved.
+- **Devices** lists the Live Photo Show programs found on the same network (other phones with Live Photo Show Send,
+  Live Photo Show Basic on a Raspberry Pi, Windows PC or phone), each with a link to its settings page. A device is
+  listed while its page is on the network ("Allow from the network" with a password); this phone answers too while
+  its page is. UDP port 48080, local network only.
 
 | Section | Setting | Meaning |
 |---|---|---|

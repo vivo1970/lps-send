@@ -1,6 +1,7 @@
 package local.lpssend
 
 import android.content.Context
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -19,12 +20,16 @@ object SettingsServer {
     private const val TAG = "LPS-Send"
     private var http: SettingsHttp? = null
     @Volatile private var access = SettingsHttp.Access(false, "")
+    private var responder: Discovery? = null           // answers the Devices list of the other programs
+    private var multicastLock: WifiManager.MulticastLock? = null
+    private var appContext: Context? = null
     private val main = Handler(Looper.getMainLooper())
 
     /** Starts the server (once) and applies the [Web] settings of the file. */
     @Synchronized
     fun ensure(context: Context) {
         val app = context.applicationContext
+        appContext = app
         val h = http ?: create(app).also { http = it }
         try { h.startLocal() } catch (e: Exception) { Log.e(TAG, "Settings page: ${e.message}") }
         apply(readConfig(app))
@@ -61,7 +66,38 @@ object SettingsServer {
         val allowed = cfg.webEnabled && cfg.webPassword.isNotEmpty()
         access = SettingsHttp.Access(allowed, cfg.webPassword)
         try { http?.setNetwork(allowed, cfg.webPort) } catch (e: Exception) { Log.e(TAG, "Settings page on the network: ${e.message}") }
+        answerDevices(http?.networkPort ?: 0)
     }
+
+    /** This phone answers the Devices list of the other programs while its page is on the network (port > 0). */
+    private fun answerDevices(port: Int) {
+        if (port > 0 && responder == null) {
+            val app = appContext ?: return
+            val d = Discovery {
+                val p = http?.networkPort ?: 0
+                if (p == 0) null else mapOf("product" to "lps-send", "name" to "Live Photo Show Send", "version" to appVersion(app),
+                    "platform" to "android", "device_name" to deviceName(readConfig(app)), "port" to p)
+            }
+            try {
+                d.start(Discovery.PORT)
+                responder = d
+                // Wi-Fi chips may drop broadcasts to save power (screen off while sending): keep them while the page is on the network
+                multicastLock = try {
+                    (app.getSystemService(Context.WIFI_SERVICE) as WifiManager).createMulticastLock("LPS-Send-devices").apply { setReferenceCounted(false); acquire() }
+                } catch (e: Exception) { null }
+            } catch (e: Exception) { Log.w(TAG, "Devices list: this phone cannot answer on UDP port ${Discovery.PORT}: ${e.message}") }
+        } else if (port == 0 && responder != null) {
+            responder?.stop()
+            responder = null
+            try { multicastLock?.release() } catch (_: Exception) {}
+            multicastLock = null
+        }
+    }
+
+    private fun appVersion(app: Context): String =
+        try { app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
+
+    private fun deviceName(cfg: Config): String = cfg.deviceName.ifEmpty { "${Build.MANUFACTURER} ${Build.MODEL}".trim() }
 
     private fun readConfig(context: Context): Config =
         try { Config.check(SendService.configFile(context).readText()).first } catch (e: Exception) { Config() }
@@ -78,12 +114,14 @@ object SettingsServer {
         }
         val schema = app.assets.open("settings-schema.json").use { it.readBytes().toString(Charsets.UTF_8) }
         val page = app.assets.open("settings.html").use { it.readBytes() }
-        val version = try { app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
+        val version = appVersion(app)
         val api = SettingsApi(schema, store, info = {
             val cfg = readConfig(app)
             mapOf(
                 "product" to "lps-send", "name" to "Live Photo Show Send", "version" to version, "platform" to "android",
-                "device_name" to cfg.deviceName.ifEmpty { "${Build.MANUFACTURER} ${Build.MODEL}".trim() },
+                "device_name" to deviceName(cfg),
+                "logo" to "/logo.png", "website" to "https://www.andreavivoda.com/", "contact" to "www.andreavivoda.com",
+                "here" to "on this phone",
                 "saved_note" to "Saved. Sending restarts with the new settings when it is on.",
                 "defaults_note" to "The phone name and the settings of this page are kept.",
             )
@@ -92,8 +130,12 @@ object SettingsServer {
             if (before.webEnabled != after.webEnabled || before.webPort != after.webPort || before.webPassword != after.webPassword) {
                 main.postDelayed({ Thread { apply(after) }.start() }, 500)   // after the answer to the page is sent
             }
-        })
+        }, exportFolder = { File(SendService.configFile(app).parentFile, "lps-send-exports") },
+            devices = { Discovery.find(null, Discovery.WAIT_MS, http?.networkPort ?: 0) })
         val token = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
-        return SettingsHttp(api, page, token) { access }
+        // the logo is not secret: the browser asks for it (and for the tab icon) without the password
+        val logo = app.resources.openRawResource(R.drawable.lps_send_logo).use { it.readBytes() }
+        val files = mapOf("/logo.png" to ("image/png" to logo), "/favicon.ico" to ("image/png" to logo))
+        return SettingsHttp(api::reply, page, files, token) { access }
     }
 }
