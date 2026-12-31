@@ -59,7 +59,7 @@ while typing; a wrong value or two settings that cannot go together are shown ne
 are never saved. **Expert mode** shows the file itself (`lps-send.ini`, also on a computer over USB:
 `Android/data/com.andreavivoda.lps.send/files/lps-send.ini`), checked the same way.
 
-**Many phones:** with `[Web] enabled = true` and a page password, the same form opens from a browser on the local
+**Many phones:** with `[Web] enabled = true` (the default) and the page password (`livephotoshow` until changed), the same form opens from a browser on the local
 network (hold Settings for the address and its QR code). See the [user guide](docs/USER-GUIDE.md#7-settings) and the
 [design](docs/SETTINGS-DESIGN.md).
 

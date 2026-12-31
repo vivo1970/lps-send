@@ -128,7 +128,7 @@ password with "Show") and examples. The less common settings are under **More se
 - **Back** asks before leaving when there are changes not saved.
 - **Devices** lists the Live Photo Show programs found on the same network (other phones with Live Photo Show Send,
   Live Photo Show Basic on a Raspberry Pi, Windows PC or phone), each with a link to its settings page. A device is
-  listed while its page is on the network ("Allow from the network" with a password); this phone answers too while
+  listed while its page is on the network ("Allow from the network", on from the start); this phone answers too while
   its page is. UDP port 48080, local network only.
 
 | Section | Setting | Meaning |
@@ -149,8 +149,9 @@ The scan of the green QR code fills the FTP server settings by itself.
 
 To set up the phones from one computer on the same network (for example the Wi-Fi of the Raspberry Pi):
 
-1. On each phone: **Settings**, turn on **Allow from the network**, write a **Password of the page** (at least 4
-   characters), give a **Phone name**, **Save**.
+1. On each phone: **Settings**, check that **Allow from the network** is on (the default), change the **Password of
+   the page** (every Live Photo Show device starts with `livephotoshow`, which everyone can know; 4 to 64 characters
+   of any kind), give a **Phone name**, **Save**.
 2. Hold **Settings** on the main screen: the address of the page (for example `http://192.168.50.23:8080/`) and a QR
    code of it.
 3. Open the address in the browser of the computer; the browser asks for the password (any user name). The page is

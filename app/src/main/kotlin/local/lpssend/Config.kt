@@ -24,9 +24,12 @@ class Config {
     var deviceName = ""                     // "" = the phone model
 
     // [Web]: the settings page from a PC on the network (inside the app it always works)
-    var webEnabled = false
+    var webEnabled = true
     var webPort = 8080
-    var webPassword = ""
+    var webPassword = DEFAULT_WEB_PASSWORD   // empty in the file = DEFAULT_WEB_PASSWORD
+
+    /** The settings page still has the password that every Live Photo Show device starts with. */
+    val webDefaultPassword: Boolean get() = webPassword == DEFAULT_WEB_PASSWORD
 
     /** MediaStore RELATIVE_PATH value with trailing slash, e.g. "DCIM/Camera/". */
     val relativePath: String
@@ -40,7 +43,20 @@ class Config {
         const val FILE_NAME = "lps-send.ini"
         const val DEFAULT_LOCATION = "DCIM/Camera"
         const val MAX_DEVICE_NAME = 40
+        /** [Web] password: the same on every Live Photo Show device until the user changes it; empty means it too. */
+        const val DEFAULT_WEB_PASSWORD = "livephotoshow"
         const val MIN_WEB_PASSWORD = 4
+        const val MAX_WEB_PASSWORD = 64
+
+        /** Why a [Web] password cannot be used, or "": empty (= the default) or 4 to 64 characters of any kind
+         *  (letters, accented letters, digits, symbols, spaces), but no control characters. As in Live Photo Show Basic. */
+        fun webPasswordProblem(pw: String): String {
+            if (pw.isEmpty()) return ""
+            val n = pw.codePointCount(0, pw.length)            // characters, as Python counts them
+            if (n < MIN_WEB_PASSWORD || n > MAX_WEB_PASSWORD) return "must be $MIN_WEB_PASSWORD to $MAX_WEB_PASSWORD characters."
+            if (pw.any { it < ' ' || it == '\u007f' }) return "must not contain control characters (letters, digits, symbols and spaces are all right)."
+            return ""
+        }
 
         /** Parses the text; every entry added to [errors] is a blocking error, in file order (warnings are left out). */
         fun parse(text: String, errors: MutableList<String>): Config {
@@ -130,16 +146,11 @@ class Config {
             c.webEnabled = bool(ini, "Web", "enabled", c.webEnabled, p)
             c.webPort = int(ini, "Web", "port", c.webPort, 1024, 65535, p)
             ini.get("Web", "password")?.let { pw ->
-                when {
-                    pw.isNotEmpty() && pw.length < MIN_WEB_PASSWORD ->
-                        add("Web", "password", "short", "is too short: at least $MIN_WEB_PASSWORD characters.")
-                    pw.length > 64 -> add("Web", "password", "long", "is too long: at most 64 characters.")
-                    else -> c.webPassword = pw
-                }
+                val problem = webPasswordProblem(pw)
+                val n = pw.codePointCount(0, pw.length)
+                if (problem.isNotEmpty()) add("Web", "password", if (n < MIN_WEB_PASSWORD) "short" else if (n > MAX_WEB_PASSWORD) "long" else "invalid", problem)
+                else c.webPassword = pw.ifEmpty { DEFAULT_WEB_PASSWORD }
             }
-            if (c.webEnabled && c.webPassword.isEmpty() && ini.get("Web", "password").let { it == null || it.isEmpty() })
-                add("Web", "password", "web-needs-password",
-                    "is empty: the settings page on the network needs a password (or set [Web] enabled = false).")
 
             for ((line, msg) in ini.problems()) {
                 p.add(Problem(null, null, line, Problem.ERROR, if (msg.startsWith("unknown")) "unknown" else "syntax", msg))
@@ -224,9 +235,10 @@ name =
 [Web]
 ; The settings page from a computer on the same network (for example to set up many phones from one PC).
 ; Inside the app the page always works. true = also from the network, at http://<address of this phone>:<port>/
-enabled = false
+enabled = true
 ; Port of the page (1024 - 65535).
 port = 8080
-; Password of the page on the network (at least 4 characters; any user name). Needed when enabled = true.
-password =
+; Password of the page on the network (any user name): 4 to 64 characters of any kind. Every Live Photo Show
+; device starts with livephotoshow (empty = livephotoshow too): change it, everyone can know it.
+password = livephotoshow
 """

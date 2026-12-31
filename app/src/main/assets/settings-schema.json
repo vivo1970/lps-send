@@ -97,7 +97,7 @@
       "help": "This page can also be opened from a computer on the same network, for example to set up many phones from one PC. Inside the app it always works.",
       "settings": [
         {
-          "key": "enabled", "type": "bool", "default": "false", "level": "basic", "applies": "now",
+          "key": "enabled", "type": "bool", "default": "true", "level": "basic", "applies": "now",
           "label": "Allow from the network",
           "help": "On: the page is also at http://<address of this phone>:<port>/ (the main screen shows the address and a QR code when Settings is held). It answers while the app is open or sending."
         },
@@ -108,10 +108,12 @@
           "help": "The port in the address of the page."
         },
         {
-          "key": "password", "type": "password", "default": "", "level": "basic", "allow_empty": true, "min_len": 4, "max_len": 64,
+          "key": "password", "type": "password", "default": "livephotoshow", "level": "basic", "allow_empty": true, "min_len": 4, "max_len": 64,
+          "empty_means": "livephotoshow",
+          "default_warning": "Still the starting password livephotoshow, the same on every Live Photo Show device: everyone can know it. Write your own.",
           "active_when": { "field": "Web.enabled", "is": "true" },
           "label": "Password of the page",
-          "help": "Asked by the browser on the computer (any user name). Needed to allow the page from the network."
+          "help": "Asked by the browser on the computer (any user name): 4 to 64 characters, letters, digits, symbols and spaces."
         }
       ]
     }
@@ -123,14 +125,6 @@
       "fields": ["Photos.extensions"],
       "message": "HEIC/HEIF photos are shown only by Live Photo Show Basic on Windows or Android (add them there too, in [Source] extensions); the Raspberry Pi shows JPEG only.",
       "form_message": "HEIC/HEIF photos are shown only by Live Photo Show Basic on Windows or Android (add them there too); the Raspberry Pi shows JPEG only."
-    },
-    {
-      "id": "web-needs-password", "level": "error",
-      "if": { "field": "Web.enabled", "is": "true" },
-      "then": { "field": "Web.password", "not_empty": true },
-      "fields": ["Web.enabled", "Web.password"],
-      "message": "is empty: the settings page on the network needs a password (or set [Web] enabled = false).",
-      "form_message": "The page on the network needs a password: write one of at least 4 characters, or turn off \"Allow from the network\"."
     }
   ]
 }

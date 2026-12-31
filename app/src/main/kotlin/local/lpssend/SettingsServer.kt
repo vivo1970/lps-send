@@ -61,6 +61,9 @@ object SettingsServer {
         else ""
     }
 
+    /** The page on the network still has the password that every Live Photo Show device starts with. */
+    fun defaultPassword(): Boolean = access.network && access.password == Config.DEFAULT_WEB_PASSWORD
+
     @Synchronized
     private fun apply(cfg: Config) {
         val allowed = cfg.webEnabled && cfg.webPassword.isNotEmpty()

@@ -2,7 +2,7 @@
 <!-- The settings form of Live Photo Show (docs/SETTINGS-DESIGN.md): built from /api/schema, checked by the program
      (/api/validate), never saved with an error. Expert mode: the whole settings file, checked the same way.
      One page for Live Photo Show Basic (Raspberry Pi / Linux, Windows) and Live Photo Show Send (its own copy):
-     the extras (logo, free space, Export / Import, Delete photos) appear when /api/info lists them. -->
+     the extras (logo, free space, battery, Export / Import, Delete photos) appear when /api/info lists them. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -23,7 +23,8 @@
   header a { color: #fff; font-size: 13px; flex: none; align-self: flex-start; }
   #tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 760px; margin: 10px auto 0; padding: 0 12px; }
   #space { flex: 1 1 240px; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
-  #space.low { color: var(--red); font-weight: 600; }
+  #space.low, #battery.low { color: var(--red); font-weight: 600; }
+  #battery { flex: 1 1 100%; font-size: 14px; color: var(--muted); }
   #tools button { padding: 6px 12px; font-size: 14px; }
   button.danger { color: var(--red); border-color: var(--red); }
   main { max-width: 760px; margin: 0 auto; padding: 12px 12px 120px; }
@@ -100,7 +101,7 @@
     body { font-size: 15px; }
     header { padding: 8px 12px; gap: 8px; } header img { height: 32px; } header h1 { font-size: 17px; } header .sub { font-size: 13px; }
     header a { font-size: 11px; }
-    #tools { padding: 0 8px; margin-top: 6px; } #space { font-size: 13px; }
+    #tools { padding: 0 8px; margin-top: 6px; } #space, #battery { font-size: 13px; }
     main { padding: 6px 8px 110px; }
     .card { padding: 8px 10px; margin: 8px 0; }
     .card h2 { font-size: 16px; }
@@ -120,6 +121,7 @@
 <header><img id="logo" class="hidden" alt=""><div class="t"><h1 id="title">Settings</h1><div class="sub" id="subtitle"></div></div><a id="contact" class="hidden" target="_blank" rel="noopener"></a></header>
 <div id="tools" class="hidden">
   <span id="space" class="hidden" title="Free space where the photos are stored">Free space: ...</span>
+  <span id="battery" class="hidden" title="Battery of this phone">Battery: ...</span>
   <button id="export" class="hidden">Export</button>
   <button id="import" class="hidden">Import</button>
   <button id="delete" class="hidden danger">Delete photos</button>
@@ -449,7 +451,14 @@ function control(s) {
   const input = textInput(s, v, set, { id: "f-" + s.id });
   if (s.type !== "password") return input;
   const show = el("button", { type: "button", onclick: () => { input.type = input.type === "password" ? "text" : "password"; show.textContent = input.type === "password" ? "Show" : "Hide"; } }, "Show");
-  return el("div", { class: "pw" }, input, show);
+  const box = el("div", { class: "pw" }, input, show);
+  if (!s.default_warning) return box;
+  // [Web] password: a notice while it is still the starting password that every device has (empty = that one too)
+  const warn = el("div", { class: "msg warning", id: "d-" + s.id }, s.default_warning);
+  const update = () => warn.classList.toggle("hidden", input.value !== "" && input.value !== s.default);
+  input.addEventListener("input", update);
+  update();
+  return el("div", {}, box, warn);
 }
 
 function field(s) {
@@ -867,6 +876,23 @@ async function space() {
   if (!low) warned = false;
 }
 
+// Battery of the phone (Android): a warning while it runs down to [Battery] page_warning or below
+let batteryWarned = false;
+async function battery() {
+  const el2 = $("battery");
+  let r; try { r = await api("GET", "/api/battery"); } catch (e) { return; }
+  const b = r.data || {};
+  if (r.status !== 200 || b.error) { el2.textContent = "Battery: unknown" + (b.error ? " (" + b.error + ")" : ""); return; }
+  el2.textContent = (b.low ? "Low battery! " : "") + b.state.split("\n")[0];
+  el2.className = b.low ? "low" : "";
+  if (b.low && !batteryWarned && overlay.classList.contains("hidden")) {
+    batteryWarned = true;
+    dialog("Low battery on " + device(), [b.state, "The warning starts at " + b.page_warning + "% (Battery of this phone, near the end of this page)" +
+      (b.screen_warning > 0 ? "; at " + b.screen_warning + "% the screen shows it too." : ".")].concat(b.advice || []), [], true);
+  }
+  if (!b.low) batteryWarned = false;
+}
+
 $("save").onclick = save;
 $("undo").onclick = () => { if (expert) return checkText(); values = Object.assign({}, loaded); build(); changed(); };
 $("defaults").onclick = defaults;
@@ -891,11 +917,12 @@ window.addEventListener("beforeunload", e => { if (expert ? $("text").value !== 
   $("subtitle").textContent = info.device_name + "  -  version " + info.version;
   if (info.logo) { $("logo").src = info.logo; $("logo").classList.remove("hidden"); }
   if (info.website) { const a = $("contact"); a.href = info.website; a.textContent = info.contact || info.website; a.title = info.website + " - also to write an e-mail"; a.classList.remove("hidden"); }
-  for (const [f, id] of [["space", "space"], ["export", "export"], ["import", "import"], ["photos", "delete"], ["devices", "devices"]]) if (has(f)) $(id).classList.remove("hidden");
+  for (const [f, id] of [["space", "space"], ["battery", "battery"], ["export", "export"], ["import", "import"], ["photos", "delete"], ["devices", "devices"]]) if (has(f)) $(id).classList.remove("hidden");
   if (has("restart")) { $("restart").classList.remove("hidden"); document.querySelector(".bar").style.setProperty("--buttons", "5"); }
-  if (["space", "export", "import", "photos", "devices"].some(has)) $("tools").classList.remove("hidden");
+  if (["space", "battery", "export", "import", "photos", "devices"].some(has)) $("tools").classList.remove("hidden");
   await load();
   if (has("space")) { space(); setInterval(space, 60000); }
+  if (has("battery")) { battery(); setInterval(battery, 60000); }
 })();
 </script>
 </body>

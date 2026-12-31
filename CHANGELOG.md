@@ -22,6 +22,9 @@ All notable changes to Live Photo Show Send are listed here.
 - **Devices** on the settings page: the Live Photo Show programs on the same network (other phones, Live Photo
   Show Basic on a Raspberry Pi, PC or phone) with a link to each settings page; this phone answers while its page
   is on the network (UDP port 48080, local network only).
+- **Starting page password `livephotoshow`**, the same as Live Photo Show Basic: "Allow from the network" is on from
+  the start with this password, and the form reminds you to change it. 4 to 64 characters of any kind; empty =
+  `livephotoshow`.
 - Small HTTP server of the page (inside the phone on 127.0.0.1 with a token made at each start; on the network only
   when allowed), with conflict detection when two people save at the same time.
 

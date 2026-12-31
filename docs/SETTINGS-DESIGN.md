@@ -26,7 +26,7 @@ Live Photo Show Send is the pilot.
 |---|---|
 | HTTP server | small Kotlin server in the sending service process: `/api/info`, `/api/schema`, `/api/values`, `/api/validate`, `/api/save`, expert mode `/api/check` and `/api/save-text`, `/api/defaults` |
 | In the app | the Settings button opens the form in a WebView on `127.0.0.1` with a token made at each start |
-| From a PC | `[Web]` settings: `enabled` (default false), `port` (default 8080), `password` (needed before the page answers on the network); the main screen shows the address and a QR code of it |
+| From a PC | `[Web]` settings: `enabled` (default true), `port` (default 8080), `password` (default `livephotoshow`, the same on every Live Photo Show device; empty = `livephotoshow`; 4 to 64 characters of any kind); the main screen shows the address and a QR code of it |
 | Many phones | `[Device] name` (default: the phone model) in the title of the page; later the Devices list of Live Photo Show Basic |
 | Form page | `assets/settings.html`; since step 3 the page of Live Photo Show Basic is the shared one (see below) |
 
@@ -53,7 +53,7 @@ conflicts, expert mode, defaults, token, password, private addresses, cross-site
 ## Step 6 of Live Photo Show Basic - the Devices list (done)
 
 - `Discovery.kt` is the same file as in Live Photo Show Basic (the protocol is in its docs/SETTINGS-DESIGN.md,
-  section 8): the phone answers `LPS-DISCOVER 1` on UDP port 48080 while its page is on the network ([Web] enabled
-  with a password), with a Wi-Fi multicast lock (permission `CHANGE_WIFI_MULTICAST_STATE`) so that the broadcasts
+  section 8): the phone answers `LPS-DISCOVER 1` on UDP port 48080 while its page is on the network ([Web] enabled,
+  the default), with a Wi-Fi multicast lock (permission `CHANGE_WIFI_MULTICAST_STATE`) so that the broadcasts
   arrive also with the screen off; `/api/devices` lists the programs found (`features: devices`).
 - Host checks: the same reply bytes, private addresses only, a real search on 127.0.0.1.

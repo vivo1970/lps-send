@@ -148,7 +148,7 @@ class SettingsHttp(
             if (!local && !isPrivate(req.remote)) return text(403, "Only from the local network.")
             if (!a.network || a.password.isEmpty()) {
                 return json(403, if (local) "Open the settings from the app (Settings)." else
-                    "The settings page is not allowed from the network: in the app, Settings, turn on 'Allow from the network' and set a password.")
+                    "The settings page is not allowed from the network: in the app, Settings, turn on 'Allow from the network'.")
             }
             if (!passwordOk(req.headers["authorization"], a.password)) {
                 if (req.headers.containsKey("authorization")) Thread.sleep(FAILED_LOGIN_DELAY_MS)

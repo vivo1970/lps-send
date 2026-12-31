@@ -248,7 +248,7 @@ class MainActivity : Activity() {
         if (urls.isEmpty()) {
             AlertDialog.Builder(this).setTitle("Settings from a computer")
                 .setMessage((if (note.isNotEmpty()) "$note\n\n" else "") + "To open the settings from a computer on the same network: press Settings, " +
-                    "turn on \"Allow from the network\" and set a password, then Save. Then hold Settings again for the address.")
+                    "turn on \"Allow from the network\", then Save. Then hold Settings again for the address.")
                 .setPositiveButton("Settings") { _, _ -> startActivity(Intent(this, SettingsActivity::class.java)) }
                 .setNegativeButton("Close", null).show()
             return
@@ -257,7 +257,9 @@ class MainActivity : Activity() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((20 * d).toInt(), (8 * d).toInt(), (20 * d).toInt(), 0) }
         box.addView(TextView(this).apply {
             text = "Open this address in the browser of a computer or tablet on the same network; the browser asks for " +
-                "the page password (any user name).\n\n" + urls.joinToString("\n") + (if (note.isNotEmpty()) "\n\n$note" else "")
+                "the page password (any user name)" +
+                (if (SettingsServer.defaultPassword()) ": ${Config.DEFAULT_WEB_PASSWORD}, still the default, change it in Settings" else "") +
+                ".\n\n" + urls.joinToString("\n") + (if (note.isNotEmpty()) "\n\n$note" else "")
             textSize = 15f
             setTextIsSelectable(true)
         })

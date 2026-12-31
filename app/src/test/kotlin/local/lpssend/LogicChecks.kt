@@ -320,7 +320,7 @@ fun schemaChecks(root: String) {
                 check(errorOn(id, "abc", "number"), "$id not a number: error")
             }
             "bool" -> {
-                // a rule may need another setting too (Web.enabled = true needs a password): only this setting's own errors
+                // a rule may need another setting too: only this setting's own errors
                 fun ownOk(v: String) = problems(id, v).none { it.isError && "${it.section}.${it.key}" == id }
                 check(errorOn(id, "maybe", "bool") && ownOk("true") && ownOk("false"), "$id true / false")
             }
@@ -350,13 +350,22 @@ fun schemaChecks(root: String) {
     check(heic.size == 1 && heic[0].code == "heic-not-on-pi" && heic[0].level == Problem.WARNING &&
         heic[0].message == schema.rules.first { it.id == "heic-not-on-pi" }.message, "HEIC: the warning of the rule, saving allowed")
     check(problems("Photos.extensions", "jpg").isEmpty(), "JPEG only: no warning")
-    val web = Config.check(Connect.setValue(DEFAULT_INI, "Web", "enabled", "true")).second
-    check(web.size == 1 && web[0].code == "web-needs-password" && web[0].isError && web[0].key == "password" &&
-        web[0].message == schema.rules.first { it.id == "web-needs-password" }.message, "page on the network without password: the error of the rule")
-    check(Config.check(Connect.setValue(Connect.setValue(DEFAULT_INI, "Web", "enabled", "true"), "Web", "password", "abcd")).second.isEmpty(),
-        "page on the network with a password: no problem")
-    check(Config.check(Connect.setValue(Connect.setValue(DEFAULT_INI, "Web", "enabled", "true"), "Web", "password", "abc")).second.map { it.code } == listOf("short"),
-        "short password: only that error")
+    // [Web] (setValue writes outer spaces in quotes): on the network from the start, with the password livephotoshow (also when empty), as Live Photo Show Basic
+    val d0 = Config.parse(DEFAULT_INI, ArrayList())
+    check(d0.webEnabled && d0.webPassword == "livephotoshow" && d0.webDefaultPassword, "default: page on the network, password livephotoshow")
+    check(Config().webEnabled && Config().webPassword == "livephotoshow", "without a [Web] section: the same")
+    val emptyPw = Config.check(Connect.setValue(DEFAULT_INI, "Web", "password", ""))
+    check(emptyPw.second.isEmpty() && emptyPw.first.webPassword == "livephotoshow", "empty page password = livephotoshow, no problem")
+    val ownPw = Config.check(Connect.setValue(DEFAULT_INI, "Web", "password", "abcd")).first
+    check(ownPw.webPassword == "abcd" && !ownPw.webDefaultPassword, "own page password")
+    for (w in listOf("pàss wörd", "a;b#c=d:e", " spaced ", "日本語\uD83D\uDE00", "x".repeat(60) + "\uD83D\uDE00".repeat(4))) {
+        val r = Config.check(Connect.setValue(DEFAULT_INI, "Web", "password", w))
+        check(r.second.isEmpty() && r.first.webPassword == w, "page password of any kind: $w")
+    }
+    check(Config.check(Connect.setValue(DEFAULT_INI, "Web", "password", "abc")).second.map { it.code } == listOf("short"), "short password: only that error")
+    check(Config.check(Connect.setValue(DEFAULT_INI, "Web", "password", "x".repeat(65))).second.map { it.code } == listOf("long"), "long password")
+    check(Config.check("[Web]\npassword = ab\tcd\n").second.map { it.code } == listOf("invalid"), "control character in the password")
+    check(Config.webPasswordProblem("abc") == "must be 4 to 64 characters." && Config.webPasswordProblem("abcd").isEmpty(), "the same text as Live Photo Show Basic")
 
     // problems of the file itself are attached to no setting; the old text form is unchanged
     val bad = Config.check(DEFAULT_INI + "\n[Photos]\nsize = 3\n").second
@@ -396,15 +405,15 @@ fun apiChecks(root: String) {
     val (c0, v0) = call("GET", "/api/values")
     val values = v0["values"] as Map<*, *>
     val rev = v0["revision"] as String
-    check(c0 == 200 && values.size == 13 && values["Server.port"] == "21" && values["Web.enabled"] == "false" && rev.length == 24, "values: $values")
+    check(c0 == 200 && values.size == 13 && values["Server.port"] == "21" && values["Web.enabled"] == "true" && values["Web.password"] == "livephotoshow" && rev.length == 24, "values: $values")
     check(errs(v0).isEmpty() && warns(v0).isEmpty(), "values: no problem")
     check(call("GET", "/api/schema").first == 200 && call("GET", "/api/info").second["device_name"] == "Test", "schema and info")
 
     val (c1, r1) = call("POST", "/api/validate", mapOf("changes" to mapOf("Server.port" to "0")))
     check(c1 == 200 && errs(r1).size == 1 && errs(r1)[0]["field"] == "Server.port" && errs(r1)[0]["code"] == "range" &&
         (errs(r1)[0]["hint"] as String).contains("65535"), "validate: the error on its field with the hint: $r1")
-    val r2 = call("POST", "/api/validate", mapOf("changes" to mapOf("Web.enabled" to "true"))).second
-    check(errs(r2).size == 1 && errs(r2)[0]["field"] == "Web.password" && errs(r2)[0]["code"] == "web-needs-password", "validate: the rule between settings")
+    val r2 = call("POST", "/api/validate", mapOf("changes" to mapOf("Web.password" to ""))).second
+    check(errs(r2).isEmpty() && warns(r2).isEmpty(), "validate: an empty page password is livephotoshow, no problem")
     check(warns(call("POST", "/api/validate", mapOf("changes" to mapOf("Photos.extensions" to "jpg, heic"))).second).size == 1, "validate: a warning")
     check(call("POST", "/api/validate", mapOf("changes" to mapOf("Server.nope" to "1"))).first == 400, "unknown setting: refused")
     check(call("POST", "/api/validate", mapOf("changes" to mapOf("Server.user" to "a\nb"))).first == 400, "value on two lines: refused")
