@@ -3,6 +3,7 @@ package local.lpssend
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -10,6 +11,7 @@ import android.util.Log
 import android.view.View
 import android.view.WindowInsets
 import android.webkit.JavascriptInterface
+import android.webkit.JsResult
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -24,7 +26,6 @@ import android.widget.Toast
  */
 class SettingsActivity : Activity() {
     private var web: WebView? = null
-    private var pendingExport: String? = null                     // the text to write after the Save dialog
     private var fileCallback: ValueCallback<Array<Uri>>? = null   // Import: the file chosen for the page
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
@@ -53,7 +54,23 @@ class SettingsActivity : Activity() {
                 return true                                // other addresses (the website): the browser, never here
             }
         }
-        w.webChromeClient = object : WebChromeClient() {   // also shows the confirm() questions of the page
+        w.webChromeClient = object : WebChromeClient() {
+            // the questions of the page (confirm, alert) as the app's own dialogs, without the page address above them
+            override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult): Boolean {
+                AlertDialog.Builder(this@SettingsActivity).setMessage(message)
+                    .setPositiveButton("OK") { _, _ -> result.confirm() }
+                    .setNegativeButton("Cancel") { _, _ -> result.cancel() }
+                    .setOnCancelListener { result.cancel() }
+                    .show()
+                return true
+            }
+            override fun onJsAlert(view: WebView, url: String, message: String, result: JsResult): Boolean {
+                AlertDialog.Builder(this@SettingsActivity).setMessage(message)
+                    .setPositiveButton("OK") { _, _ -> result.confirm() }
+                    .setOnCancelListener { result.confirm() }
+                    .show()
+                return true
+            }
             override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                 fileCallback?.onReceiveValue(null)
                 fileCallback = callback
@@ -76,18 +93,23 @@ class SettingsActivity : Activity() {
         w.loadUrl(url)                                     // the token changes at each start of the app: never a saved page
     }
 
-    /** window.LPSNative of the page: Export with the system's Save dialog (the folder and the name). */
+    /** window.LPSNative of the page: Export > "Send to another device" with the Android share sheet (e-mail, Google
+     *  Drive, another cloud, Bluetooth...); the file is handed over by ShareProvider. */
     inner class Native {
         @JavascriptInterface
-        fun saveFile(name: String, text: String) {
+        fun shareFile(name: String, text: String) {
             runOnUiThread {
-                pendingExport = text
                 try {
-                    startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                        .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, name), REQUEST_EXPORT)
+                    val uri = ShareProvider.put(this@SettingsActivity, name, text)
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_STREAM, uri)
+                        .putExtra(Intent.EXTRA_SUBJECT, name)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    send.clipData = ClipData.newRawUri(name, uri)
+                    startActivity(Intent.createChooser(send, "Send the settings file to another device"))
                 } catch (e: Exception) {
-                    pendingExport = null
-                    Toast.makeText(this@SettingsActivity, "Not exported: $e", Toast.LENGTH_LONG).show()
+                    Log.w("LPS-Send", "share: $e")
+                    Toast.makeText(this@SettingsActivity, "Not sent: ${e.message}", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -101,17 +123,6 @@ class SettingsActivity : Activity() {
                 val uri = if (resultCode == RESULT_OK) data?.data else null
                 fileCallback?.onReceiveValue(uri?.let { arrayOf(it) })
                 fileCallback = null
-            }
-            REQUEST_EXPORT -> {
-                val text = pendingExport
-                pendingExport = null
-                val uri = if (resultCode == RESULT_OK) data?.data else null
-                if (uri == null || text == null) { Toast.makeText(this, "Not exported.", Toast.LENGTH_SHORT).show(); return }
-                val msg = try {
-                    contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray(Charsets.UTF_8)) }
-                    "Settings exported."
-                } catch (e: Exception) { Log.w("LPS-Send", "export: $e"); "Not exported: ${e.message}" }
-                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -142,6 +153,5 @@ class SettingsActivity : Activity() {
 
     companion object {
         private const val REQUEST_IMPORT = 11
-        private const val REQUEST_EXPORT = 12
     }
 }

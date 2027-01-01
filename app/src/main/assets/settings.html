@@ -96,6 +96,9 @@
   #overlay p { margin: 0 0 12px; font-size: 14px; line-height: 1.4; }
   #overlay .choices { display: flex; flex-direction: column; gap: 8px; }
   #overlay .choices button { padding: 10px; font-size: 15px; text-align: left; }
+  #overlay .copyrow { display: flex; gap: 8px; }
+  #overlay .copyrow button:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  #overlay .copyrow button.danger { flex: none; text-align: center; }
   #overlay p.device { padding: 8px 10px; border: 1px solid var(--line, #ddd); border-radius: 8px; overflow-wrap: anywhere; }
   #overlay label.target { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; margin: 6px 0; border: 1px solid #ddd; border-radius: 8px; overflow-wrap: anywhere; }
   #overlay label.target input { margin-top: 3px; flex: none; }
@@ -811,8 +814,8 @@ function copyDialog(targets) {
   overlay.classList.remove("hidden");
 }
 
-// Export: the saved settings file, to this phone or computer (a name with the date and time is suggested), or as a
-// copy on the device
+// Export: the saved settings file sent to another device (in the Android app: its share sheet, e-mail, Drive...) or
+// saved on the device of the browser (a name with the date and time is suggested), or kept as a copy on the device
 const pad = n => String(n).padStart(2, "0");
 function exportName() {
   const d = new Date(), p = String(info.product || "lps-basic").split("-");
@@ -822,7 +825,8 @@ function exportName() {
 $("export").onclick = () => {
   dialog("Export the settings", ["The saved settings are exported to a text file" + (dirty() || (expert && $("text").value !== savedText) ? " (your changes not saved yet are not included)." : ".") +
     " It contains the passwords of the settings: keep it safe."], [
-    { label: "Save to this phone or computer...", cls: "main", action: saveToDevice },
+    window.LPSNative && window.LPSNative.shareFile ? { label: "Send to another device...", cls: "main", action: shareToDevice }
+                                                   : { label: "Save to this device...", cls: "main", action: saveToDevice },
     { label: "Save a copy on " + device() + " (" + (info.here || "on the device") + ")", action: exportCopy }]);
 };
 async function savedFile() {
@@ -830,13 +834,13 @@ async function savedFile() {
   if (r.status !== 200) throw new Error("error " + r.status);
   return r.text();
 }
+async function shareToDevice() {                                          // the app on Android: its share sheet
+  try { window.LPSNative.shareFile(exportName(), await savedFile()); }
+  catch (e) { setState("Not sent: " + e.message); }
+}
 async function saveToDevice() {
   const name = exportName();
   try {
-    if (window.LPSNative && window.LPSNative.saveFile) {                 // the app on Android: its own Save dialog
-      window.LPSNative.saveFile(name, await savedFile());
-      return;
-    }
     if (window.showSaveFilePicker) {                                     // choose the folder and the name
       let handle;
       try {
@@ -899,17 +903,30 @@ fileInput.onchange = () => {
   rd.onerror = () => setState("Cannot read " + f.name + ".");
   rd.readAsText(f);
 };
+async function importCopy(f) {
+  const c = await api("GET", "/api/exports/" + encodeURIComponent(f.name));
+  if (c.status !== 200) { setState("Cannot read " + f.name + ": " + (c.data.error || ("error " + c.status))); return; }
+  imported(f.name, c.data.text || "");
+}
+async function deleteCopy(f) {
+  if (!confirm("Delete the copy of " + f.time + " (" + f.name + ") from " + device() + "?")) return;   // Cancel: the list stays
+  closeDialog();
+  const r = await api("POST", "/api/delete-export", { name: f.name });
+  if (r.status !== 200) { setState("Copy not deleted: " + (r.data.error || ("error " + r.status))); return; }
+  setState("Copy deleted: " + f.name + ".");
+  $("import").click();                                                     // the list again, without it
+}
 $("import").onclick = async () => {
   const r = await api("GET", "/api/exports");
   const files = (r.data && r.data.files) || [];
-  const choices = [{ label: "Choose a file on this phone or computer...", cls: "main", action: () => fileInput.click() }];
-  for (const f of files) choices.push({ label: "Copy on " + device() + ": " + f.time + "  (" + f.name + ")", action: async () => {
-    const c = await api("GET", "/api/exports/" + encodeURIComponent(f.name));
-    if (c.status !== 200) { setState("Cannot read " + f.name + ": " + (c.data.error || ("error " + c.status))); return; }
-    imported(f.name, c.data.text || "");
-  } });
   dialog("Import settings", ["The file is checked and its settings are shown, with any errors. Nothing is saved until you press Save." +
-    (files.length ? "" : " No copies are saved on " + device() + " yet (Export > Save a copy).")], choices);
+    (files.length ? "" : " No copies are saved on " + device() + " yet (Export > Save a copy).")],
+    [{ label: "Choose a file on this device...", cls: "main", action: () => fileInput.click() }]);
+  const list = box.querySelector(".choices"), close = list.lastChild;
+  for (const f of files)                                                   // each copy: open it, or delete it
+    list.insertBefore(el("div", { class: "copyrow" },
+      el("button", { onclick: () => { closeDialog(); importCopy(f); } }, "Copy on " + device() + ": " + f.time + "  (" + f.name + ")"),
+      el("button", { class: "danger", title: "Delete this copy", onclick: () => deleteCopy(f) }, "Delete")), close);
 };
 
 // Delete photos: the photos stored by the program, after a confirmation

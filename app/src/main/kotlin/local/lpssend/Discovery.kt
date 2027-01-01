@@ -190,7 +190,24 @@ class Discovery(private val fields: () -> Map<String, Any?>?) {
                     found.putIfAbsent("${d["address"]}:${d["port"]}", d)
                 }
             }
-            return found.values.sortedWith(compareBy<Map<String, Any?>>({ it["self"] != true }, { (it["device_name"] as String).lowercase() }, { it["address"] as String }))
+            return oneSelf(found.values.toList(), if (ownPort > 0) primaryAddress() else null)
+                .sortedWith(compareBy<Map<String, Any?>>({ it["self"] != true }, { (it["device_name"] as String).lowercase() }, { it["address"] as String }))
+        }
+
+        /** The address this device uses towards other networks (its main network), or null without such a route. A
+         *  UDP socket that is only connected sends nothing. */
+        fun primaryAddress(): String? = try {
+            DatagramSocket().use { s -> s.connect(InetSocketAddress("8.8.8.8", 53)); s.localAddress?.takeIf { !it.isAnyLocalAddress }?.hostAddress }
+        } catch (e: Exception) { null }
+
+        /** This device answers once on each of its networks (Wi-Fi, hotspot, 127.0.0.1): only one of those stays in the
+         *  list - the address of its main network, else one that is not 127.x or 169.254.x, else the first. */
+        fun oneSelf(devices: List<Map<String, Any?>>, primary: String?): List<Map<String, Any?>> {
+            val mine = devices.filter { it["self"] == true }
+            if (mine.size < 2) return devices
+            val keep = mine.firstOrNull { it["address"] == primary }
+                ?: mine.firstOrNull { (it["address"] as String).let { a -> !a.startsWith("127.") && !a.startsWith("169.254.") } } ?: mine[0]
+            return devices.filter { it["self"] != true || it === keep }
         }
     }
 }

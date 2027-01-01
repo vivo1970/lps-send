@@ -72,5 +72,11 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Sends each new photo of the camera to a photo display on the local network as soon as it is taken (live photo show)." />
         </service>
+        <!-- Export > "Send to another device": the settings file for the app chosen in the share sheet (ShareProvider) -->
+        <provider
+            android:name=".ShareProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

@@ -63,6 +63,11 @@ class SettingsApi(
             "GET /api/exports" -> folder().let { f -> ok(mapOf("folder" to f.path, "files" to exports(f).map {
                 mapOf("name" to it.name, "size" to it.length(), "time" to SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(Date(it.lastModified())))
             })) }
+            "POST /api/delete-export" -> {
+                val name = obj(body)["name"] as? String ?: throw BadRequest("bad request")
+                if (synchronized(lock) { deleteExport(folder(), name) }) ok(mapOf("deleted" to name))
+                else Response(404, Json.write(mapOf("error" to "no such copy")))
+            }
             "POST /api/export" -> synchronized(lock) { folder().let { f -> ok(mapOf("name" to exportCopy(f, current().first), "folder" to f.path)) } }
             else -> if (method == "GET" && path.startsWith("/api/exports/")) {
                 val name = try { URLDecoder.decode(path.removePrefix("/api/exports/"), "UTF-8") } catch (e: Exception) { "" }
@@ -195,6 +200,12 @@ class SettingsApi(
         File(folder, name).writeText(text)
         for (old in exports(folder).drop(MAX_EXPORTS)) old.delete()
         return name
+    }
+
+    private fun deleteExport(folder: File, name: String): Boolean {
+        if (!EXPORT_NAME.matches(name) || name.contains("..")) return false
+        val f = File(folder, name)
+        return f.isFile && f.delete()
     }
 
     private fun readExport(folder: File, name: String): String? {

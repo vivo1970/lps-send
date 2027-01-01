@@ -39,12 +39,17 @@ All notable changes to Live Photo Show Send are listed here.
   in `extensions` gives a warning: only Live Photo Show Basic on Windows or Android shows them.
 - Connection problems in plain words, the same at each try (for example "no answer in 10 s: is the server on, and
   on a network of this phone?") instead of the system text with a port number that changed each time.
+- **Export and Import**: **Send to another device** opens the Android share menu (e-mail, Google Drive, another
+  cloud, Bluetooth...) instead of saving in another folder of the same phone; **Choose a file on this device**; a
+  **Delete** button next to each copy kept in the app. The questions of the page are the app's own dialogs.
+- Version 0.3.4 (the number of Live Photo Show Basic).
 
 ### Fixed
 
 - The buttons of the main screen no longer move every 20 seconds: the automatic retest of the connection keeps the
   last result on screen ("Testing..." only for a new server or the Test connection button).
 - The passwords of the settings form are no longer offered for saving in the phone's password manager.
+- **Devices** listed this phone once for each of its networks: now once, with the address of its main network.
 
 ## [0.3.3] - 2026-12-30
 
