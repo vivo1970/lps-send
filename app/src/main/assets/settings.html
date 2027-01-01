@@ -21,6 +21,11 @@
   header h1 { margin: 0; font-size: 22px; overflow-wrap: anywhere; }   /* the device being set up: a long name wraps */
   header .sub { font-size: 14px; opacity: .95; }
   header a { color: #fff; font-size: 13px; flex: none; align-self: flex-start; }
+  /* Home (only in the Android apps): back to the main screen of the app */
+  #home { flex: none; width: 48px; height: 48px; padding: 0; border: 2px solid #fff; border-radius: 10px; background: rgba(0,0,0,.12);
+          color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  #home.hidden { display: none; }
+  #home svg { width: 30px; height: 30px; }
   #tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 760px; margin: 10px auto 0; padding: 0 12px; }
   #space { flex: 1 1 240px; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
   #space.low, #battery.low { color: var(--red); font-weight: 600; }
@@ -126,7 +131,7 @@
 </style>
 </head>
 <body>
-<header><img id="logo" class="hidden" alt=""><div class="t"><h1 id="title">Settings</h1><div class="sub" id="subtitle"></div></div><a id="contact" class="hidden" target="_blank" rel="noopener"></a></header>
+<header><button id="home" class="hidden" type="button" title="Home: back to the main screen" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></button><img id="logo" class="hidden" alt=""><div class="t"><h1 id="title">Settings</h1><div class="sub" id="subtitle"></div></div><a id="contact" class="hidden" target="_blank" rel="noopener"></a></header>
 <div id="tools" class="hidden">
   <span id="space" class="hidden" title="Free space where the photos are stored">Free space: ...</span>
   <span id="battery" class="hidden" title="Battery of this phone">Battery: ...</span>
@@ -814,6 +819,13 @@ function copyDialog(targets) {
   overlay.classList.remove("hidden");
 }
 
+// Home (the Android apps): back to the main screen, after asking when there are changes not saved
+$("home").onclick = () => {
+  const unsaved = expert ? $("text").value !== savedText : dirty();
+  if (unsaved && !confirm("Leave the settings without saving your changes?")) return;
+  window.LPSNative.close();
+};
+
 // Export: the saved settings file sent to another device (in the Android app: its share sheet, e-mail, Drive...) or
 // saved on the device of the browser (a name with the date and time is suggested), or kept as a copy on the device
 const pad = n => String(n).padStart(2, "0");
@@ -1003,6 +1015,7 @@ window.addEventListener("beforeunload", e => { if (expert ? $("text").value !== 
   schema = s.data;
   showName();
   if (info.logo) { $("logo").src = info.logo; $("logo").classList.remove("hidden"); }
+  if (window.LPSNative && window.LPSNative.close) $("home").classList.remove("hidden");
   if (info.website) { const a = $("contact"); a.href = info.website; a.textContent = info.contact || info.website; a.title = info.website + " - also to write an e-mail"; a.classList.remove("hidden"); }
   for (const [f, id] of [["space", "space"], ["battery", "battery"], ["export", "export"], ["import", "import"], ["photos", "delete"], ["devices", "devices"]]) if (has(f)) $(id).classList.remove("hidden");
   if (has("restart")) { $("restart").classList.remove("hidden"); document.querySelector(".bar").style.setProperty("--buttons", "5"); }

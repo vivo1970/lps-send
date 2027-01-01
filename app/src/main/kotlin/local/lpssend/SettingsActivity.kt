@@ -96,6 +96,12 @@ class SettingsActivity : Activity() {
     /** window.LPSNative of the page: Export > "Send to another device" with the Android share sheet (e-mail, Google
      *  Drive, another cloud, Bluetooth...); the file is handed over by ShareProvider. */
     inner class Native {
+        /** The Home button of the page: back to the main screen of the app (the page asked first about changes). */
+        @JavascriptInterface
+        fun close() {
+            runOnUiThread { finish() }
+        }
+
         @JavascriptInterface
         fun shareFile(name: String, text: String) {
             runOnUiThread {

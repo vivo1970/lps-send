@@ -42,6 +42,8 @@ All notable changes to Live Photo Show Send are listed here.
 - **Export and Import**: **Send to another device** opens the Android share menu (e-mail, Google Drive, another
   cloud, Bluetooth...) instead of saving in another folder of the same phone; **Choose a file on this device**; a
   **Delete** button next to each copy kept in the app. The questions of the page are the app's own dialogs.
+- **A Home button** (a house) at the top left of the settings page goes back to the main screen, after asking when
+  there are changes not saved.
 - Version 0.3.4 (the number of Live Photo Show Basic).
 
 ### Fixed
