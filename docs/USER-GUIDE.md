@@ -1,4 +1,4 @@
-# Live Photo Show Send 0.3.3 for Android - user guide
+# Live Photo Show Send 1.0.0 for Android - user guide
 
 Live Photo Show Send turns an Android phone into the camera of a live photo show: each photo taken with the phone's
 camera app is sent at once, over Wi-Fi, to the display of
@@ -32,7 +32,7 @@ server. No cables, no account, no cloud: the photos go only to the server you ch
 ## 2. Install
 
 - **Google Play:** search for *Live Photo Show Send* (when published there).
-- **From GitHub:** download `LPS-Send-0.3.3-android.apk` from the
+- **From GitHub:** download `LPS-Send-1.0.0-android.apk` from the
   [Releases page](https://github.com/vivo1970/lps-send/releases), open it on the phone and allow installing apps from
   that source when Android asks. The `.sha256` file next to it is the checksum.
 

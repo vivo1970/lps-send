@@ -3,7 +3,7 @@
 Texts and answers for the Google Play Console, kept here so that they match the app. The app is built and signed by
 the Release workflow (`.github/workflows/release.yml`). The GitHub Release holds both files of the same build:
 `LPS-Send-X.Y.Z-google-play.aab` for the upload to Google Play and `LPS-Send-X.Y.Z-android.apk` for installing by
-hand. 0.3.3: <https://github.com/vivo1970/lps-send/releases/tag/v0.3.3>.
+hand. 1.0.0: <https://github.com/vivo1970/lps-send/releases/tag/v1.0.0>.
 
 ## App identity
 
@@ -73,7 +73,17 @@ Live Photo Show Basic, the display program, is free and open source too:
 https://github.com/vivo1970/lps-basic
 ```
 
-**Release notes for 0.3.3** (max 500 characters):
+**Release notes for 1.0.0** (max 500 characters):
+
+```
+Version 1.0.0
+- Runs from Android 6.
+- On phones with an old Android System WebView the settings open as text.
+- Export / Import of the settings, copy to other devices, a Sending dialog and a red border while sending.
+- Works with Live Photo Show Manager (Windows and Linux PC).
+```
+
+**Release notes for 0.3.3**:
 
 ```
 First release of Live Photo Show Send.

@@ -2,7 +2,10 @@
 
 All notable changes to Live Photo Show Send are listed here.
 
-## [Unreleased]
+## [1.0.0] - 2027-01-02
+
+The first complete version: from Android 6, the settings as text where the WebView is too old. Its devices appear in
+Live Photo Show Manager (Live Photo Show Basic 1.0.0, Windows and Linux).
 
 ### Added
 
