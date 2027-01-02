@@ -80,7 +80,6 @@ Version 1.0.0
 - Runs from Android 6.
 - On phones with an old Android System WebView the settings open as text.
 - Export / Import of the settings, copy to other devices, a Sending dialog and a red border while sending.
-- Works with Live Photo Show Manager (Windows and Linux PC).
 ```
 
 **Release notes for 0.3.3**:
