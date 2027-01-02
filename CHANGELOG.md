@@ -4,6 +4,11 @@ All notable changes to Live Photo Show Send are listed here.
 
 ## [Unreleased]
 
+## [0.3.5] - 2027-01-02
+
+The settings page is a form (the same page as Live Photo Show Basic), the Devices list and copying the settings to
+other phones, a clear sign that sending is on, and Android 9. (0.3.4 was a test build for phones only.)
+
 ### Added
 
 - Settings schema (`settings-schema.json`): every setting with its type, range, default, explanation and examples,
