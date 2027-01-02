@@ -256,7 +256,7 @@ class MainActivity : Activity() {
         blink = null
         border.alpha = 1f
         border.visibility = if (on) View.VISIBLE else View.GONE
-        if (on && ValueAnimator.areAnimatorsEnabled()) blink = ObjectAnimator.ofFloat(border, View.ALPHA, 1f, 0.15f).apply {
+        if (on && (Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled())) blink = ObjectAnimator.ofFloat(border, View.ALPHA, 1f, 0.15f).apply {
             duration = 600
             repeatMode = ValueAnimator.REVERSE
             repeatCount = ValueAnimator.INFINITE

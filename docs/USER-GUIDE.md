@@ -20,8 +20,9 @@ server. No cables, no account, no cloud: the photos go only to the server you ch
 
 ## 1. What you need
 
-- An Android phone with Android 9 or later and a camera app that saves into `DCIM/Camera` (Samsung, Google Pixel and
-  most phones).
+- An Android phone with Android 6 or later and a camera app that saves into `DCIM/Camera` (Samsung, Google Pixel and
+  most phones). On Android 6 to 8 the settings page needs Android System WebView 86 or later (on Android 7 and 8:
+  Chrome), updated in Google Play; with an older one the settings open as text (the same settings file).
 - Live Photo Show Basic 0.3.3 or later running on the display (it shows the QR codes on its start screen), or any FTP
   server on the same network.
 - Wi-Fi between the phone and the display:
@@ -50,7 +51,7 @@ Start Live Photo Show Basic on the display. Its start screen shows coloured QR c
 On the phone, open **LPS Send**. In the box **Scan QR codes**:
 
 1. Press **Wi-Fi** and point the camera at the blue card. Android asks **"Save this network?"**: choose **Save**.
-   The phone joins the Wi-Fi of the display. (Android 9 and 10: the password is copied and the Wi-Fi list opens; choose
+   The phone joins the Wi-Fi of the display. (Android 6 to 10: the password is copied and the Wi-Fi list opens; choose
    the network and paste the password.)
 2. Press **LPS Send** and point the camera at the green card. The server is written into the settings and tested
    at once.

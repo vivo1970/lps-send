@@ -1,5 +1,6 @@
 package local.lpssend
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -136,7 +137,9 @@ object SettingsServer {
         }, exportFolder = { File(SendService.configFile(app).parentFile, "lps-send-exports") },
             devices = { Discovery.find(null, Discovery.WAIT_MS, http?.networkPort ?: 0) })
         val token = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
-        // the logo is not secret: the browser asks for it (and for the tab icon) without the password
+        // the logo is not secret: the browser asks for it (and for the tab icon) without the password. The bytes of the
+        // PNG in drawable-nodpi (never scaled), read as a raw file on purpose: the same image as on the start screen.
+        @SuppressLint("ResourceType")
         val logo = app.resources.openRawResource(R.drawable.lps_send_logo).use { it.readBytes() }
         val files = mapOf("/logo.png" to ("image/png" to logo), "/favicon.ico" to ("image/png" to logo))
         return SettingsHttp(api::reply, page, files, token) { access }

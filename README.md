@@ -15,7 +15,7 @@ while the server cannot be reached, only the newest one is sent: the display alw
 |---|---|
 | Name | **Live Photo Show Send** (icon: **LPS Send**) |
 | Release | **0.3.5** (same numbering as Live Photo Show Basic) |
-| Android | 9 or later |
+| Android | 6 or later |
 | Photos | JPEG. HEIC/HEIF only for Live Photo Show Basic on Windows or Android (add them to `extensions` here and there); the Raspberry Pi shows JPEG only |
 | License | MIT |
 

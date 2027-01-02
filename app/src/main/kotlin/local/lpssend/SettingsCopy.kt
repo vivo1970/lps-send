@@ -7,7 +7,6 @@ import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.util.Base64
 
 /**
  * Copy settings to other devices (docs/SETTINGS-DESIGN.md of Live Photo Show Basic, section 8; the same rules as
@@ -59,7 +58,7 @@ object SettingsCopy {
             s.connect(InetSocketAddress(InetAddress.getByName(host), port), TIMEOUT_MS)
             s.soTimeout = TIMEOUT_MS
             val head = StringBuilder("$method $path HTTP/1.1\r\nHost: $host:$port\r\n")
-                .append("Authorization: Basic ").append(Base64.getEncoder().encodeToString("lps:$password".toByteArray(Charsets.UTF_8))).append("\r\n")
+                .append("Authorization: Basic ").append(Base64Text.encode("lps:$password".toByteArray(Charsets.UTF_8))).append("\r\n")
                 .append("Accept: application/json\r\nConnection: close\r\n")
             if (data != null) head.append("Content-Type: application/json\r\nX-LPS: 1\r\nContent-Length: ${data.size}\r\n")
             else if (method == "POST") head.append("X-LPS: 1\r\nContent-Length: 0\r\n")

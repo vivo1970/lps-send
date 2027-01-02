@@ -187,7 +187,8 @@ class Discovery(private val fields: () -> Map<String, Any?>?) {
                     val d = parseReply(p.data, p.length, p.address) ?: continue
                     if (!isPrivate(p.address)) continue
                     d["self"] = ownPort > 0 && d["port"] == ownPort && p.address.hostAddress in mine
-                    found.putIfAbsent("${d["address"]}:${d["port"]}", d)
+                    val key = "${d["address"]}:${d["port"]}"
+                    if (key !in found) found[key] = d
                 }
             }
             return oneSelf(found.values.toList(), if (ownPort > 0) primaryAddress() else null)

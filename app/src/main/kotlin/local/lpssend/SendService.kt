@@ -29,7 +29,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
 /** The newest photo of one MediaStore folder (DCIM/Camera). Android hides the files that are still being written.
- *  Android 9 has no RELATIVE_PATH column: there the folder comes from the file path (DATA). */
+ *  Before Android 10 there is no RELATIVE_PATH column: there the folder comes from the file path (DATA). */
 class MediaLibrary(private val resolver: ContentResolver, private val cfg: Config) : PhotoLibrary {
     private val collection: Uri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
 
@@ -39,7 +39,7 @@ class MediaLibrary(private val resolver: ContentResolver, private val cfg: Confi
 
     @Suppress("DEPRECATION")
     override fun newest(): Photo? {
-        val legacy = Build.VERSION.SDK_INT < 29                  // Android 9: the file path instead of RELATIVE_PATH
+        val legacy = Build.VERSION.SDK_INT < 29                  // before Android 10: the file path instead of RELATIVE_PATH
         val root = if (legacy) Environment.getExternalStorageDirectory().absolutePath.trimEnd('/') else ""
         val projection = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.SIZE,
             MediaStore.MediaColumns.DATA)
@@ -102,7 +102,7 @@ class SendService : Service() {
 
         fun send(context: Context, action: String) {
             val i = Intent(context, SendService::class.java).setAction(action)
-            if (action == ACTION_STOP) context.startService(i) else context.startForegroundService(i)
+            if (action == ACTION_STOP || Build.VERSION.SDK_INT < 26) context.startService(i) else context.startForegroundService(i)
         }
     }
 
@@ -194,7 +194,7 @@ class SendService : Service() {
             val s = if (wait > 0) signals.poll(wait, TimeUnit.MILLISECONDS) else Signal.CHANGE
             if (s == Signal.STOP || run.stopped) return
             val force = s == Signal.FORCE
-            signals.removeIf { it == Signal.CHANGE }    // one look at the folder covers all the changes so far
+            while (signals.remove(Signal.CHANGE)) Unit    // one look at the folder covers all the changes so far
             wakeLock?.acquire(120_000)
             val r = try { loop.step(force) } catch (e: Exception) { StepResult.Failed(Photo(-1, "", 0), e) }
             wakeLock?.let { if (it.isHeld) it.release() }
@@ -248,7 +248,7 @@ class SendService : Service() {
 
     private fun goForeground() {
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        if (nm.getNotificationChannel(CHANNEL) == null)
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null)   // channels: from Android 8
             nm.createNotificationChannel(NotificationChannel(CHANNEL, "Sending photos", NotificationManager.IMPORTANCE_LOW))
         val n = notification()
         if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
@@ -268,7 +268,10 @@ class SendService : Service() {
             SendState.lastSent.isNotEmpty() -> "Last: ${SendState.lastSent}"
             else -> "Waiting for a new photo"
         }
-        return Notification.Builder(this, CHANNEL)
+        @Suppress("DEPRECATION")
+        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL)
+            else Notification.Builder(this).setPriority(Notification.PRIORITY_LOW)
+        return builder
             .setSmallIcon(android.R.drawable.ic_menu_upload)
             .setContentTitle("Sending photos to ${SendState.target}")
             .setContentText(text)

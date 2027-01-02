@@ -46,7 +46,7 @@
   .field label.part:first-child { margin-top: 0; }
   .radios { display: flex; flex-direction: column; gap: 6px; }
   .radios label { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; cursor: pointer; }
-  .radios label:has(input:checked) { border-color: var(--green); background: #eef7f0; }
+  .radios label.on { border-color: var(--green); background: #eef7f0; }   /* the chosen one (class: also before CSS :has) */
   .radios input { width: 20px; height: 20px; margin: 0; flex: none; }
   .slider { display: flex; align-items: center; gap: 10px; }
   .slider input[type=range] { flex: 1; min-width: 0; accent-color: var(--green); height: 28px; }
@@ -89,11 +89,11 @@
   button.main { background: var(--green); color: #fff; border-color: var(--green); font-weight: 600; }
   button:disabled { opacity: .45; cursor: default; }
   #state { width: 100%; text-align: center; font-size: 14px; color: var(--muted); }
-  @media (min-width: 601px) { #restart { position: absolute; right: 12px; bottom: 10px; } }
+  @media (min-width: 760px) { #restart { position: absolute; right: 12px; bottom: 10px; } }   /* narrower: it would cover the others */
   textarea { width: 100%; min-height: 60vh; font: 13px/1.35 ui-monospace, Consolas, monospace; padding: 8px; border: 1px solid #bbb;
              border-radius: 6px; white-space: pre; overflow: auto; }
   .hidden { display: none !important; }
-  #overlay { position: fixed; inset: 0; background: #0009; display: flex; align-items: center; justify-content: center; padding: 12px; z-index: 10; }
+  #overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: #0009; display: flex; align-items: center; justify-content: center; padding: 12px; z-index: 10; }
   #overlay .box { background: #fff; border-radius: 10px; padding: 14px 16px; width: 100%; max-width: 460px; max-height: 90%; overflow: auto; box-shadow: 0 4px 24px #0008; }
   #overlay .box.alarm { border: 3px solid var(--red); }
   #overlay h3 { margin: 0 0 8px; font-size: 17px; }
@@ -268,6 +268,12 @@ function textInput(s, v, onValue, extra) {
   return input;
 }
 
+// the chosen option of a group stands out: a class, because CSS :has is missing in older WebViews (Android 5 to 7)
+document.addEventListener("change", e => {
+  const box = e.target.type === "radio" && e.target.closest(".radios");
+  if (box) for (const l of box.querySelectorAll("label")) l.classList.toggle("on", !!l.querySelector("input:checked"));
+});
+
 function radios(s, v, set) {
   const box = el("div", { class: "radios", id: "f-" + s.id, role: "radiogroup" });
   const opts = s.options.slice();
@@ -275,7 +281,7 @@ function radios(s, v, set) {
   for (const o of opts) {
     const r = el("input", { type: "radio", name: "r-" + s.id, value: o.value, onchange: () => set(o.value) });
     r.checked = o.value.toLowerCase() === v.trim().toLowerCase();
-    box.append(el("label", {}, r, el("span", {}, o.label)));
+    box.append(el("label", r.checked ? { class: "on" } : {}, r, el("span", {}, o.label)));
   }
   return box;
 }
@@ -395,7 +401,7 @@ function ftpLocation(s, v, set) {
   for (const [label, isLocal] of [[P.network.label, false], [P.local.choice + " " + here, true]]) {
     const r = el("input", { type: "radio", name: "r-" + s.id + "-where", onchange: () => choose(isLocal) });
     r.checked = isLocal === local;
-    box.append(el("label", {}, r, el("span", {}, label)));
+    box.append(el("label", r.checked ? { class: "on" } : {}, r, el("span", {}, label)));
   }
   if (local) {
     const input = textInput(s, v, set, { id: "f-" + s.id, placeholder: P.local.empty_means ? "empty = " + P.local.empty_means : P.local.placeholder + " " + here });
@@ -883,7 +889,7 @@ async function exportCopy() {
 // Import: the file is checked; shown in the form when the form can show all its problems, otherwise in expert mode.
 // Nothing is saved until Save.
 async function imported(name, raw) {
-  const text = raw.replace(/^﻿/, "");
+  const text = raw.replace(/^\uFEFF/, "");
   if (expert) {
     if ($("text").value !== savedText && !confirm("Replace your changes not saved yet with the imported file?")) return;
     $("text").value = text;

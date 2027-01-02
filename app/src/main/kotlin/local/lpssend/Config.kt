@@ -40,7 +40,7 @@ class Config {
         get() = ipv4(address)
 
     companion object {
-        /** Android 9 has no RELATIVE_PATH column: the same value from the file path [data] under the shared storage
+        /** Before Android 10 there is no RELATIVE_PATH column: the same value from the file path [data] under the shared storage
          *  [root] ("/storage/emulated/0/DCIM/Camera/a.jpg" -> "DCIM/Camera/"), or null when the file is not under it. */
         fun relativePathOf(data: String, root: String): String? {
             val r = root.trimEnd('/') + "/"

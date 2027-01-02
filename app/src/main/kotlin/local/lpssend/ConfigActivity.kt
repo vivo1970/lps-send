@@ -21,6 +21,8 @@ class ConfigActivity : Activity() {
 
     companion object {
         const val EXTRA_ERRORS = "local.lpssend.CONFIG_ERRORS"
+        /** Why the settings page did not open (WebViewCheck), shown when the editor opens. */
+        const val EXTRA_NOTE = "local.lpssend.CONFIG_NOTE"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,6 +56,13 @@ class ConfigActivity : Activity() {
         if (savedInstanceState == null) {
             intent.getStringArrayListExtra(EXTRA_ERRORS)?.takeIf { it.isNotEmpty() }?.let {
                 showErrors("The settings file has errors", "Photos are not sent until these are corrected:", it)
+            }
+            intent.getStringExtra(EXTRA_NOTE)?.takeIf { it.isNotEmpty() }?.let {
+                AlertDialog.Builder(this).setTitle("Settings as text")
+                    .setMessage(it + "\n\nTo use the settings page, update Android System WebView (on Android 7 to 9: Chrome) in " +
+                        "Google Play. Until then change the settings here, or open the settings page from a computer on the same " +
+                        "network: http://<address of this phone>:<port>/ ([Web] enabled = true).")
+                    .setPositiveButton("OK", null).show()
             }
         }
     }

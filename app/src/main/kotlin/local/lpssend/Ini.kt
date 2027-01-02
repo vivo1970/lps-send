@@ -61,7 +61,7 @@ class IniFile private constructor() {
             for ((i, raw) in lines.withIndex()) {
                 val no = i + 1
                 var line = raw.trim()
-                if (i == 0) line = line.removePrefix("﻿").trim()
+                if (i == 0) line = line.removePrefix("\uFEFF").trim()
                 if (line.isEmpty() || line[0] == ';' || line[0] == '#') continue
                 if (line[0] == '[') {
                     if (line.last() != ']') {

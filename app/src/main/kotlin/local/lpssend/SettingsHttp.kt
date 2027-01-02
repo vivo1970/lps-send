@@ -9,7 +9,6 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.security.MessageDigest
-import java.util.Base64
 import java.util.Locale
 import java.util.concurrent.Semaphore
 
@@ -190,7 +189,7 @@ class SettingsHttp(
 
         fun passwordOk(header: String?, password: String): Boolean {
             if (header == null || password.isEmpty() || !header.startsWith("Basic ", ignoreCase = true)) return false
-            val decoded = try { String(Base64.getDecoder().decode(header.substring(6).trim()), Charsets.UTF_8) } catch (e: Exception) { return false }
+            val decoded = try { String(Base64Text.decode(header.substring(6).trim()), Charsets.UTF_8) } catch (e: Exception) { return false }
             val colon = decoded.indexOf(':')
             return colon >= 0 && constantEquals(decoded.substring(colon + 1), password)
         }
@@ -230,5 +229,44 @@ class SettingsHttp(
             val path = first[1].substringBefore('?').substringBefore('#')
             return Request(first[0].uppercase(Locale.ROOT), path, headers, String(body, Charsets.UTF_8), remote)
         }
+    }
+}
+
+
+/** Base64 of the Authorization header (RFC 4648, with padding): java.util.Base64 exists on Android only from 8.0. */
+object Base64Text {
+    private const val ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+    fun encode(data: ByteArray): String {
+        val out = StringBuilder((data.size + 2) / 3 * 4)
+        var i = 0
+        while (i < data.size) {
+            val b0 = data[i].toInt() and 0xFF
+            val b1 = if (i + 1 < data.size) data[i + 1].toInt() and 0xFF else 0
+            val b2 = if (i + 2 < data.size) data[i + 2].toInt() and 0xFF else 0
+            out.append(ALPHABET[b0 shr 2]).append(ALPHABET[((b0 and 3) shl 4) or (b1 shr 4)])
+            out.append(if (i + 1 < data.size) ALPHABET[((b1 and 15) shl 2) or (b2 shr 6)] else '=')
+            out.append(if (i + 2 < data.size) ALPHABET[b2 and 63] else '=')
+            i += 3
+        }
+        return out.toString()
+    }
+
+    /** The bytes of [text]; IllegalArgumentException when it is not Base64. */
+    fun decode(text: String): ByteArray {
+        val body = text.trimEnd('=')
+        require(text.length - body.length <= 2 && body.length % 4 != 1) { "not Base64" }
+        require(body.length == text.length || text.length % 4 == 0) { "not Base64" }
+        val out = ByteArrayOutputStream(body.length * 3 / 4)
+        var acc = 0
+        var bits = 0
+        for (c in body) {
+            val v = ALPHABET.indexOf(c)
+            require(v >= 0) { "not Base64" }
+            acc = ((acc shl 6) or v) and 0xFFFF
+            bits += 6
+            if (bits >= 8) { bits -= 8; out.write((acc shr bits) and 0xFF) }
+        }
+        return out.toByteArray()
     }
 }

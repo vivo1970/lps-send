@@ -4,6 +4,18 @@ All notable changes to Live Photo Show Send are listed here.
 
 ## [Unreleased]
 
+### Added
+
+- **Android 6 and later** (was 9): tested on two Samsung Galaxy S5 mini (Android 6.0.1) and a Motorola Moto C Plus
+  (Android 7.0). Launcher icons for Android 6 and 7.
+- **Settings as text when the WebView is too old**: the settings page needs Android System WebView 86 or later (on
+  Android 7 to 9: Chrome); with an older one the plain text editor opens, saying so.
+
+### Fixed
+
+- **Settings page**: the chosen option of a group is highlighted also in older WebViews; the back button and
+  gesture of Android 13 and later.
+
 ## [0.3.5] - 2027-01-02
 
 The settings page is a form (the same page as Live Photo Show Basic), the Devices list and copying the settings to

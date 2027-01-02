@@ -103,7 +103,7 @@ jobs:
               echo
               echo "### Files"
               echo
-              echo "- \`LPS-Send-$V-android.apk\`: Android 9 or later (install from the file; allow installing unknown apps). See docs/USER-GUIDE.md."
+              echo "- \`LPS-Send-$V-android.apk\`: Android 6 or later (install from the file; allow installing unknown apps). See docs/USER-GUIDE.md."
               echo "- \`LPS-Send-$V-google-play.aab\`: the same build as an Android App Bundle, for the upload to Google Play (not installable by hand)."
               echo "- \`.sha256\`: checksums."
             } >> notes.md

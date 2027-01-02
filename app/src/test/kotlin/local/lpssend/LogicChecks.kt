@@ -565,6 +565,7 @@ fun main(args: Array<String>) {
     connectChecks()
     problemTextChecks()
     discoveryChecks()
+    oldAndroidChecks()
     println("$checks checks, $failed failed")
     exitProcess(if (failed == 0) 0 else 1)
 }
@@ -642,4 +643,28 @@ private fun copyChecks(schemaJson: String) {
         override fun write(text: String) {}
     }, info = { emptyMap() }, onSaved = { _, _ -> })
     check(noDevices.handle("POST", "/api/copy", "{}").code == 404, "copy: not without the devices list")
+}
+
+/** Android 6 and 7: java.util.Base64 is missing (Base64Text); the settings page needs WebView 86 (WebViewCheck). */
+fun oldAndroidChecks() {
+    println("Old Android (6 to 8)")
+    val rnd = java.util.Random(7)
+    var same = true
+    for (n in 0..40) {
+        val bytes = ByteArray(n).also { rnd.nextBytes(it) }
+        val std = java.util.Base64.getEncoder().encodeToString(bytes)
+        if (Base64Text.encode(bytes) != std || !Base64Text.decode(std).contentEquals(bytes)) same = false
+        if (!Base64Text.decode(std.trimEnd('=')).contentEquals(bytes)) same = false
+    }
+    check(same, "Base64Text = java.util.Base64, 0 to 40 bytes, with and without padding")
+    check(Base64Text.encode("lps:livephotoshow".toByteArray()) == "bHBzOmxpdmVwaG90b3Nob3c=", "Basic login encoded")
+    for (bad in listOf("a", "ab!c", "abc===", "ab=c", "a=bc", "abcde"))
+        check(try { Base64Text.decode(bad); false } catch (e: IllegalArgumentException) { true }, "not Base64: $bad")
+    check(SettingsHttp.passwordOk("Basic " + Base64Text.encode("lps:secret-1".toByteArray()), "secret-1") &&
+        !SettingsHttp.passwordOk("Basic !!!", "secret-1"), "page password checked with Base64Text")
+    val ua106 = "Mozilla/5.0 (Linux; Android 6.0.1; SM-G920F Build/MMB29K; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/106.0.5249.126 Mobile Safari/537.36"
+    val ua51 = "Mozilla/5.0 (Linux; Android 6.0.1; SM-G920F Build/MMB29K; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/51.0.2704.81 Mobile Safari/537.36"
+    check(WebViewCheck.chromeMajor(ua106) == 106 && WebViewCheck.refusal(ua106) == "", "WebView 106 (Android 6 updated): the page")
+    check(WebViewCheck.refusal(ua51).contains("86 or later: this device has 51"), "WebView 51 (Android 6 as sold): the text editor")
+    check(WebViewCheck.refusal(null).isNotEmpty(), "no WebView: the text editor")
 }
