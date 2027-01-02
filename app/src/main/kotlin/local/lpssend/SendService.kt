@@ -17,6 +17,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.Environment
 import android.provider.MediaStore
 import android.util.Log
 import java.io.File
@@ -27,7 +28,8 @@ import java.util.Locale
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
-/** The newest photo of one MediaStore folder (DCIM/Camera). Android hides the files that are still being written. */
+/** The newest photo of one MediaStore folder (DCIM/Camera). Android hides the files that are still being written.
+ *  Android 9 has no RELATIVE_PATH column: there the folder comes from the file path (DATA). */
 class MediaLibrary(private val resolver: ContentResolver, private val cfg: Config) : PhotoLibrary {
     private val collection: Uri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
 
@@ -35,14 +37,22 @@ class MediaLibrary(private val resolver: ContentResolver, private val cfg: Confi
     @Volatile var otherType: String? = null
         private set
 
+    @Suppress("DEPRECATION")
     override fun newest(): Photo? {
-        val projection = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.SIZE)
-        val cursor = resolver.query(collection, projection, "${MediaStore.MediaColumns.RELATIVE_PATH} = ?", arrayOf(cfg.relativePath),
-            "${MediaStore.MediaColumns._ID} DESC") ?: throw IOException("the media library is not available")
+        val legacy = Build.VERSION.SDK_INT < 29                  // Android 9: the file path instead of RELATIVE_PATH
+        val root = if (legacy) Environment.getExternalStorageDirectory().absolutePath.trimEnd('/') else ""
+        val projection = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.SIZE,
+            MediaStore.MediaColumns.DATA)
+        val cursor = (if (legacy) resolver.query(collection, projection, "${MediaStore.MediaColumns.DATA} LIKE ? ESCAPE '\\'",
+                arrayOf(escapeLike("$root/${cfg.relativePath}") + "%"), "${MediaStore.MediaColumns._ID} DESC")
+            else resolver.query(collection, projection, "${MediaStore.MediaColumns.RELATIVE_PATH} = ?", arrayOf(cfg.relativePath),
+                "${MediaStore.MediaColumns._ID} DESC")) ?: throw IOException("the media library is not available")
         cursor.use {
             var rows = 0
             var other: String? = null
-            while (it.moveToNext() && rows++ < 50) {
+            while (it.moveToNext() && rows < 50) {
+                if (legacy && Config.relativePathOf(it.getString(3) ?: "", root) != cfg.relativePath) continue   // not in a sub-folder
+                rows++
                 val name = it.getString(1) ?: continue
                 if (SendLoop.hasExtension(name, cfg.extensions)) { otherType = other; return Photo(it.getLong(0), name, it.getLong(2)) }
                 if (rows == 1) other = name
@@ -51,6 +61,8 @@ class MediaLibrary(private val resolver: ContentResolver, private val cfg: Confi
         }
         return null
     }
+
+    private fun escapeLike(s: String) = s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
     override fun read(p: Photo): ByteArray {
         val uri = ContentUris.withAppendedId(collection, p.id)

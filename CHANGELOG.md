@@ -35,6 +35,10 @@ All notable changes to Live Photo Show Send are listed here.
 - **After Start sending, a message says to take the photos now with the camera app** (*Sending is on*), with
   **Open the camera** and **OK**; and while sending is on, a **red border blinks** all around the main screen, so
   it is clear that the photos taken now go to the display.
+- **Android 9 (Pie)**: the app now runs from Android 9 (before: Android 10). Android 9 has no folder column in its
+  photo library, so the newest photo of `DCIM/Camera` is found by its file path there; the Wi-Fi button opens the
+  Wi-Fi settings (the Wi-Fi panel is Android 10 and later). Tested on a Huawei Y6 2019 (Android 9): test connection,
+  Start sending, the message and the red border, a new photo sent in 0.1 s, the settings page.
 
 ### Changed
 

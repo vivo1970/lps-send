@@ -6,6 +6,7 @@ import android.app.AlertDialog
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.View
@@ -82,7 +83,8 @@ class SettingsActivity : Activity() {
         }
         w.addJavascriptInterface(Native(), "LPSNative")
         // Android 15 and later draw the app behind the status bar, the navigation bar and the keyboard: keep the page clear
-        w.setOnApplyWindowInsetsListener { v, insets ->
+        // (these insets exist from Android 11; before, the window stays clear of the bars by itself)
+        if (Build.VERSION.SDK_INT >= 30) w.setOnApplyWindowInsetsListener { v, insets ->
             val b = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
             v.setPadding(b.left, b.top, b.right, b.bottom)
             WindowInsets.CONSUMED

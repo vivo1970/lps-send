@@ -549,7 +549,8 @@ class MainActivity : Activity() {
     }
 
     private fun openWifiList() {
-        try { startActivity(Intent(Settings.Panel.ACTION_WIFI)) } catch (e: Exception) { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+        val panel = if (Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_WIFI else Settings.ACTION_WIFI_SETTINGS   // the panel: Android 10+
+        try { startActivity(Intent(panel)) } catch (e: Exception) { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
     }
 
     // ---- checks before sending: settings, photo access, notification

@@ -33,6 +33,12 @@ private fun configChecks() {
     check(d.address == "192.168.50.1" && d.port == 21 && d.user == "camera" && d.password == "camera", "default server: the Raspberry Pi")
     check(d.folder == "" && d.timeoutSeconds == 10, "default folder and timeout")
     check(d.location == "DCIM/Camera" && d.relativePath == "DCIM/Camera/", "default location DCIM/Camera")
+    // Android 9: the folder from the file path (no RELATIVE_PATH column)
+    val root = "/storage/emulated/0"
+    check(Config.relativePathOf("$root/DCIM/Camera/20261228_153012.jpg", root) == "DCIM/Camera/", "Android 9: folder of a photo")
+    check(Config.relativePathOf("$root/DCIM/Camera/sub/a.jpg", "$root/") == "DCIM/Camera/sub/", "Android 9: a sub-folder is another folder")
+    check(Config.relativePathOf("$root/a.jpg", root) == "", "Android 9: the main folder")
+    check(Config.relativePathOf("/storage/1234-ABCD/DCIM/Camera/a.jpg", root) == null, "Android 9: not on the shared storage")
     check(d.extensions == listOf("jpg", "jpeg") && !d.sendNewestAtStart, "default extensions and start")
     val (e0, ee) = parse("")
     check(ee.isEmpty() && e0.address == "192.168.50.1", "empty file = defaults")

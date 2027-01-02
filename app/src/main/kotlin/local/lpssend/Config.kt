@@ -40,6 +40,16 @@ class Config {
         get() = ipv4(address)
 
     companion object {
+        /** Android 9 has no RELATIVE_PATH column: the same value from the file path [data] under the shared storage
+         *  [root] ("/storage/emulated/0/DCIM/Camera/a.jpg" -> "DCIM/Camera/"), or null when the file is not under it. */
+        fun relativePathOf(data: String, root: String): String? {
+            val r = root.trimEnd('/') + "/"
+            if (!data.startsWith(r)) return null
+            val rest = data.substring(r.length)
+            val slash = rest.lastIndexOf('/')
+            return if (slash < 0) "" else rest.substring(0, slash + 1)
+        }
+
         const val FILE_NAME = "lps-send.ini"
         const val DEFAULT_LOCATION = "DCIM/Camera"
         const val MAX_DEVICE_NAME = 40
