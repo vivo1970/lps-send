@@ -32,6 +32,9 @@ All notable changes to Live Photo Show Send are listed here.
   `livephotoshow`.
 - Small HTTP server of the page (inside the phone on 127.0.0.1 with a token made at each start; on the network only
   when allowed), with conflict detection when two people save at the same time.
+- **After Start sending, a message says to take the photos now with the camera app** (*Sending is on*), with
+  **Open the camera** and **OK**; and while sending is on, a **red border blinks** all around the main screen, so
+  it is clear that the photos taken now go to the display.
 
 ### Changed
 

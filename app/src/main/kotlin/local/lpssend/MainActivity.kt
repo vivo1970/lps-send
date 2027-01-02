@@ -1,6 +1,8 @@
 package local.lpssend
 
 import android.Manifest
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ClipData
@@ -17,6 +19,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.provider.MediaStore
 import android.provider.Settings
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -42,7 +45,8 @@ import java.util.Locale
  * One screen, no scrolling for the buttons: the QR scan (Wi-Fi, LPS Send), the test of the FTP server, Start / Stop,
  * "Send newest photo now" and Settings, each with its state as a coloured dot. What can only work with a connected FTP
  * server stays grey (and does nothing) until the test succeeds. The sending itself runs in SendService, also with the
- * screen off or another app in front.
+ * screen off or another app in front. After Start a message says to take the photos with the camera app now; while
+ * sending, a red border blinks all around this screen.
  */
 class MainActivity : Activity() {
     /** A coloured, rounded button with an optional second line (the state) and a coloured dot (red, yellow, green, grey). */
@@ -101,6 +105,8 @@ class MainActivity : Activity() {
     private lateinit var settingsBtn: StateButton
     private lateinit var batteryBtn: StateButton
     private lateinit var status: TextView
+    private lateinit var border: View                                  // the blinking red border while sending
+    private var blink: ObjectAnimator? = null
     private val ui = Handler(Looper.getMainLooper())
     private val refresh = object : Runnable {
         override fun run() { show(); ui.postDelayed(this, 1000) }
@@ -193,7 +199,7 @@ class MainActivity : Activity() {
         // 3) Start / Stop sending
         startBtn = StateButton("Start sending", DARK_GREEN) {
             if (SendState.running) SendService.send(this, SendService.ACTION_STOP)
-            else withChecks { SendService.send(this, SendService.ACTION_START) }
+            else withChecks { SendService.send(this, SendService.ACTION_START); afterStart(0) }
         }
         root.addView(startBtn, lp())
         // 4) Send newest photo now / Settings, side by side and as high as each other
@@ -231,7 +237,57 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, gap / 2, 0, 0)
         })
-        setContentView(root)
+        // while sending: a red border blinks all around the screen (showBorder); touches go through it to the buttons
+        border = View(this).apply {
+            background = GradientDrawable().apply { setStroke((8 * d).toInt(), Color.RED) }
+            visibility = View.GONE
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        setContentView(FrameLayout(this).apply {
+            addView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            addView(border, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        })
+    }
+
+    /** The red border while sending: blinking, or steady when the phone has animations turned off. */
+    private fun showBorder(on: Boolean) {
+        if (on == (border.visibility == View.VISIBLE)) return
+        blink?.cancel()
+        blink = null
+        border.alpha = 1f
+        border.visibility = if (on) View.VISIBLE else View.GONE
+        if (on && ValueAnimator.areAnimatorsEnabled()) blink = ObjectAnimator.ofFloat(border, View.ALPHA, 1f, 0.15f).apply {
+            duration = 600
+            repeatMode = ValueAnimator.REVERSE
+            repeatCount = ValueAnimator.INFINITE
+            start()
+        }
+    }
+
+    /** After Start: once the sending runs (the service starts it in a moment), the message about the camera app. */
+    private fun afterStart(tries: Int) {
+        ui.postDelayed({
+            if (isFinishing || isDestroyed) return@postDelayed
+            if (SendState.running) sendingOnMessage() else if (tries < 12) afterStart(tries + 1)
+        }, 250)
+    }
+
+    private fun sendingOnMessage() {
+        AlertDialog.Builder(this)
+            .setTitle("Sending is on")
+            .setMessage("Now switch to the camera app and take your photos.\n\n" +
+                "Live Photo Show Send sends each new photo to the photo display as soon as it is taken, also with the " +
+                "screen off or with the camera app in front. The red border on this screen shows that sending is on.\n\n" +
+                "To stop, come back here and press Stop sending.")
+            .setCancelable(false)
+            .setPositiveButton("Open the camera") { _, _ -> openCamera() }
+            .setNegativeButton("OK", null)
+            .show()
+    }
+
+    private fun openCamera() {
+        try { startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) }
+        catch (e: Exception) { message("Camera", "No camera app was found: open your camera app yourself.", false) }
     }
 
     override fun onResume() {
@@ -282,6 +338,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         ui.removeCallbacks(refresh)
+        showBorder(false)                                              // shown again by show() when back
         super.onPause()
     }
 
@@ -330,6 +387,7 @@ class MainActivity : Activity() {
 
         // Start / Stop: what it does is to watch the camera folder and send each new photo; the FTP connection itself
         // is opened for each photo
+        showBorder(SendState.running)
         if (SendState.running) {
             val net = if (SendState.network.isNotEmpty()) " (${SendState.network})" else ""
             startBtn.title = "Stop sending"; startBtn.color = RED

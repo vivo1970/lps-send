@@ -71,6 +71,9 @@ server.
 1. Press **Start sending**. The first time, allow:
    - access to the photos: choose **Allow all** (with "some photos only" the new photos cannot be seen);
    - notifications: the notification *Sending photos to ...* shows that sending is on and has a **Stop** button.
+   A message *Sending is on* then says what to do next: **Open the camera** opens the camera app (if the phone has
+   more than one, Android asks which one), **OK** closes the message. While sending is on, a **red border blinks**
+   all around the Live Photo Show Send screen.
 2. Open the camera app and take photos. Each new photo appears on the display, usually within two seconds.
 3. Press **Stop sending** (or **Stop** in the notification) at the end.
 
@@ -89,7 +92,7 @@ Each line has a coloured dot: **green** = ready / on, **yellow** = waiting, not 
 |---|---|
 | **Scan QR codes**: Wi-Fi, LPS Send | the Wi-Fi or hotspot the phone is on, and the server of the settings |
 | **Test connection** | the result of connecting and logging in to the server; repeated by itself every 20 seconds |
-| **Start sending / Stop sending** | whether sending is on, and to which server and network |
+| **Start sending / Stop sending** | whether sending is on, and to which server and network; while it is on, a red border blinks around the screen |
 | **Send newest photo now**, **Settings** | send once; open the settings file |
 | **Background sending** | whether the app is left out of the phone's battery saving |
 | Status | the last photo sent and the number of photos sent |

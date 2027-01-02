@@ -941,21 +941,37 @@ $("import").onclick = async () => {
       el("button", { class: "danger", title: "Delete this copy", onclick: () => deleteCopy(f) }, "Delete")), close);
 };
 
-// Delete photos: the photos stored by the program, after a confirmation
+// Delete photos: the photos in the photo folder, after a confirmation. On Android with ftp_server = external the photos
+// belong to the other FTP app ("phone": true): Android asks on the phone too, so only the page on the phone deletes them.
 $("delete").onclick = async () => {
   const c = await api("GET", "/api/photos");
   if (c.status !== 200) { setState("Cannot count the photos: " + (c.data.error || ("error " + c.status))); return; }
-  if (c.data.note) { setState(c.data.note); return; }
+  if (c.data.note) { dialog("Delete photos", [c.data.note], []); return; }
   const where = (c.data.folders || []).join(", ");
   if (!c.data.count) { setState("No photos to delete in " + where + "."); return; }
-  if (!confirm("Delete " + c.data.count + " photo" + (c.data.count === 1 ? "" : "s") + " (" + size(c.data.bytes) + ") in " + where +
-      "?\n\nThey cannot be recovered. The photo on the display stays until the next one arrives.")) return;
+  const text = c.data.count + " photo" + (c.data.count === 1 ? "" : "s") + " (" + size(c.data.bytes) + ") in " + where;
+  const phone = c.data.phone;
+  if (phone && !(window.LPSNative && window.LPSNative.deletePhotos)) {
+    dialog("Delete photos", [text + " on " + device() + ". They belong to the other FTP app: Android asks on the phone before deleting them. " +
+      "Open the settings on the phone and press Delete photos there."], []);
+    return;
+  }
+  if (!confirm("Delete " + text + "?\n\nThey cannot be recovered. The photo on the display stays until the next one arrives." +
+      (phone ? "\n\nThen Android asks you too." : ""))) return;
+  if (phone) { setState("Android asks before deleting the photos..."); window.LPSNative.deletePhotos(); return; }
   const r = await api("POST", "/api/delete-photos");
   if (r.status !== 200) { setState("Photos not deleted: " + (r.data.error || ("error " + r.status))); return; }
-  space();
-  setState(r.data.deleted + " photo" + (r.data.deleted === 1 ? "" : "s") + " deleted, " + size(r.data.bytes) + " freed." +
-    (r.data.failed ? " " + r.data.failed + " could not be deleted (in use?)." : ""));
+  photosDeleted(r.data);
 };
+function photosDeleted(d) {
+  if (d.error) { setState("Photos not deleted: " + d.error); return; }
+  if (d.note) { dialog("Delete photos", [d.note], []); return; }
+  if (d.cancelled) { setState("Photos not deleted."); return; }
+  space();
+  setState(d.deleted + " photo" + (d.deleted === 1 ? "" : "s") + " deleted, " + size(d.bytes) + " freed." +
+    (d.failed ? " " + d.failed + " could not be deleted (in use?)." : "") +
+    (d.left ? " " + d.left + " photo" + (d.left === 1 ? " is" : "s are") + " still in the folder: press Delete photos again." : ""));
+}
 
 // Free space where the photos are stored; a warning below [Web] low_space_warning_mb
 let warned = false;
